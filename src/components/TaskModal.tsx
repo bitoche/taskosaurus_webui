@@ -33,6 +33,8 @@ const TaskModal: React.FC<Props> = ({
   const [dueDate, setDueDate] = useState(originalDueDate);
   const [link, setLink] = useState(task?.link_to_taskmanager ?? '');
   const [closedDate, setClosedDate] = useState(originalClosedDate);
+  const [showCompletionDate, setShowCompletionDate] = useState(Boolean(originalClosedDate));
+  const [expandedDescription, setExpandedDescription] = useState(false);
   const [taskPriorityId, setTaskPriorityId] = useState(task?.task_priority_id ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -301,19 +303,23 @@ const TaskModal: React.FC<Props> = ({
                     </div>
                   </div>
                 </div>
-                <div className="form-group">
+              <button
+                type="button"
+                className="task-more-fields"
+                aria-expanded={showCompletionDate}
+                aria-controls="task-extra-fields"
+                onClick={() => setShowCompletionDate(shown => !shown)}
+              >
+                {showCompletionDate ? '▴ Скрыть дополнительные поля' : '▾ Показать больше'}
+              </button>
+              <div id="task-extra-fields" hidden={!showCompletionDate}>
+                <div className="form-group task-completion-field">
                   <label htmlFor="task-completed-at">Дата выполнения</label>
-                  <div className="task-completion-row">
                     <div className="input-icon">
                       <Clock size={16} />
                       <input id="task-completed-at" type="datetime-local" value={closedDate}
                         onChange={(e) => setClosedDate(e.target.value)} />
                     </div>
-                    {task && task.task_status !== 2 && (
-                      <button type="button" className="btn-complete" onClick={() => save(false, true)} disabled={busy}>
-                        <Check size={16} /> Выполнено
-                      </button>
-                    )}
                   </div>
                 </div>
               </div>
@@ -424,12 +430,20 @@ const TaskModal: React.FC<Props> = ({
 
               </div>
               <div className="form-group task-description">
+                <button
+                  type="button"
+                  className="task-description-expand"
+                  aria-expanded={expandedDescription}
+                  onClick={() => setExpandedDescription(expanded => !expanded)}
+                >
+                  {expandedDescription ? 'Свернуть описание' : 'Расширить описание'}
+                </button>
                 <MarkdownEditor
                   label="Описание"
                   value={description}
                   onChange={setDescription}
                   placeholder="Подробности задачи... Поддерживается Markdown"
-                  className="task-description-editor"
+                  className={`task-description-editor${expandedDescription ? ' task-description-expanded' : ''}`}
                   defaultPreview={Boolean(description)}
                 />
               </div>
@@ -513,6 +527,11 @@ const TaskModal: React.FC<Props> = ({
             <button type="button" className="btn-secondary task-modal-cancel" onClick={handleConfirmClose} disabled={busy}>
               Отмена
             </button>
+            {task && task.task_status !== 2 && (
+              <button type="button" className="btn-complete" onClick={() => save(false, true)} disabled={busy}>
+                <Check size={16} /> Выполнено
+              </button>
+            )}
             {!task && (
               <button type="button" className="btn-secondary" onClick={() => save(true)} disabled={busy}>
                 Создать и продолжить

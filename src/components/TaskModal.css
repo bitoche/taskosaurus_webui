@@ -98,7 +98,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 3000;
+  z-index: 10000;
   animation: fadeIn 0.2s ease;
   transition: background 0.3s ease;
   /* Невидимый край 20px со всех сторон — клик по нему считается кликом по модалке */
@@ -168,10 +168,26 @@
 }
 
 .task-modal-body {
+  position: relative;
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+
+.task-modal-body::before {
+  content: '';
+  position: absolute;
+  right: 3%;
+  bottom: 4%;
+  width: min(42%, 320px);
+  aspect-ratio: 1.65;
+  background: var(--modal-title);
+  opacity: 0.055;
+  pointer-events: none;
+  z-index: -1;
+  clip-path: polygon(0 57%, 16% 57%, 28% 50%, 40% 40%, 53% 37%, 64% 40%, 72% 31%, 76% 18%, 83% 12%, 94% 13%, 100% 18%, 99% 26%, 87% 27%, 96% 32%, 93% 36%, 84% 34%, 76% 48%, 77% 55%, 86% 59%, 86% 64%, 82% 62%, 75% 61%, 68% 55%, 62% 65%, 65% 77%, 64% 89%, 73% 93%, 73% 97%, 60% 97%, 57% 92%, 57% 79%, 51% 69%, 47% 79%, 39% 85%, 39% 93%, 45% 95%, 45% 99%, 33% 99%, 32% 91%, 33% 82%, 40% 73%, 42% 60%, 34% 57%, 20% 62%, 8% 62%);
 }
 
 .task-modal-container:has(.task-modal-with-comments) {
@@ -246,6 +262,29 @@
   overflow: hidden;
   resize: vertical;
   padding-bottom: 4px;
+}
+
+.task-description-editor.task-description-expanded {
+  min-height: 135dvh;
+  max-height: none;
+}
+
+.task-description-expand {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+
+.task-description-expand,
+.task-more-fields {
+  border: 0;
+  padding: 0 0 4px;
+  background: none;
+  color: var(--add-tag-color);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
 }
 
 .task-description-editor .markdown-textarea,
@@ -354,14 +393,8 @@
   padding-left: 36px !important;
 }
 
-.task-completion-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.task-completion-row .input-icon {
-  flex: 1 0 205px;
+.task-completion-field {
+  width: min(100%, max(230px, calc(50% + 12px)));
 }
 
 .btn-complete {
@@ -633,9 +666,11 @@
   min-height: 0;
 }
 
-.comments-list {
-  flex: 1;
-  min-height: 60px;
+.task-comments .comments-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+  margin-bottom: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -956,7 +991,7 @@
     height: 240px;
   }
 
-  .comments-list {
+  .task-comments .comments-list {
     max-height: 250px;
   }
 
