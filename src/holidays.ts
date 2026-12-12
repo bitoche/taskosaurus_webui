@@ -1,6 +1,28 @@
-// Проверка выходных/праздников через isdayoff-ts API
+const calendarYears = new Map<number, Promise<string>>();
+const dayMs = 86_400_000;
 
-import isDayOff from 'isdayoff-ts';
+function getCalendarYear(year: number): Promise<string> {
+  const cached = calendarYears.get(year);
+  if (cached) return cached;
+
+  const expectedLength = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / dayMs;
+  const request = fetch(`/calendar/ru/${year}`, { signal: AbortSignal.timeout(6000) })
+    .then(async response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const days = (await response.text()).trim();
+      if (days.length !== expectedLength || !/^[01248]+$/.test(days)) {
+        throw new Error(`Некорректный календарь на ${year} год`);
+      }
+      return days;
+    })
+    .catch(error => {
+      calendarYears.delete(year);
+      throw error;
+    });
+
+  calendarYears.set(year, request);
+  return request;
+}
 
 export interface HolidayInfo {
   date: string;
@@ -12,26 +34,24 @@ export interface HolidayInfo {
  * Возвращает Map<dateStr, isDayOff>
  */
 export async function getDaysInfo(start: Date, end: Date): Promise<Map<string, boolean>> {
-  const result = new Map<string, boolean>();
-  
-  try {
-    // Создаём даты в UTC чтобы избежать проблем с часовыми поясами
-    const startUtc = new Date(Date.UTC(start.getFullYear(), start.getMonth(), start.getDate()));
-    const endUtc = new Date(Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()));
-    
-    const days = await isDayOff.interval(startUtc, endUtc);
-    
-    let cur = new Date(startUtc);
-    for (const day of days) {
-      const dateStr = cur.toISOString().slice(0, 10);
-      result.set(dateStr, day.bool());
-      cur.setUTCDate(cur.getUTCDate() + 1);
+  const result = getLocalWeekends(start, end);
+  const years = [...new Set([...result.keys()].map(date => Number(date.slice(0, 4))))];
+  const responses = await Promise.allSettled(years.map(getCalendarYear));
+  const calendars = new Map<number, string>();
+  responses.forEach((response, index) => {
+    if (response.status === 'fulfilled') {
+      calendars.set(years[index], response.value);
+    } else {
+      console.warn('Не удалось загрузить производственный календарь:', years[index], response.reason);
     }
-  } catch (error) {
-    console.warn('Ошибка isdayoff interval:', error);
-    return getLocalWeekends(start, end);
+  });
+  for (const date of result.keys()) {
+    const year = Number(date.slice(0, 4));
+    const days = calendars.get(year);
+    if (!days) continue;
+    const day = days[(Date.parse(date) - Date.UTC(year, 0, 1)) / dayMs];
+    result.set(date, day === '1' || day === '8');
   }
-  
   return result;
 }
 

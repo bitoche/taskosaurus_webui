@@ -323,9 +323,9 @@ const TaskList: React.FC<Props> = ({
       },
       {
         id: 'link',
-        header: 'Ссылка Redmine',
-        size: 140,
-        minSize: 140,
+        header: 'Ссылка',
+        size: 80,
+        minSize: 80,
         enableSorting: false,
         enableResizing: false,
         meta: {
@@ -348,10 +348,9 @@ const TaskList: React.FC<Props> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                title="Открыть в Redmine"
+                title="Открыть ссылку"
               >
-                <img src="/redmine.ico" width="16" height="16" alt="" />
-                {lastPart && <small>{lastPart}</small>}
+                <small>{lastPart || 'Открыть'}</small>
               </a>
             </div>
           );
