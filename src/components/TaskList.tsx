@@ -9,8 +9,8 @@ import {
   SortingState,
   flexRender,
 } from '@tanstack/react-table';
-import { CheckCircle2, AlertCircle, Gauge, Search, Edit, Trash2, ExternalLink, X } from 'lucide-react';
-import { getCompletionDiff } from '../utils/taskDate';
+import { CheckCircle2, AlertCircle, Gauge, Search, Edit, Trash2, X } from 'lucide-react';
+import { getCompletionDiff, parseAsLocalDate } from '../utils/taskDate';
 import './TaskList.css';
 
 interface Props {
@@ -51,8 +51,8 @@ const DEFAULT_COLUMN_SIZES: Record<string, number> = {
 const RESIZABLE_DIVIDERS: Record<string, 'created_at' | 'due_date' | 'task_status' | 'closed_dttm'> = {
   title: 'created_at',        // Левая грань "Дата создания" (граница между Название и Дата создания)
   created_at: 'due_date',     // Левая грань "Планируемая дата" (граница между Дата создания и Планируемая дата)
-  link: 'task_status',        // Левая грань "Статус" (граница между Ссылка и Статус)
-  task_status: 'closed_dttm', // Левая грань "Дата завершения" (граница между Статус и Дата завершения)
+  link: 'task_status',
+  task_status: 'closed_dttm',
 };
 
 const TaskList: React.FC<Props> = ({
@@ -323,9 +323,9 @@ const TaskList: React.FC<Props> = ({
       },
       {
         id: 'link',
-        header: 'Ссылка',
-        size: 80,
-        minSize: 80,
+        header: 'Ссылка Redmine',
+        size: 140,
+        minSize: 140,
         enableSorting: false,
         enableResizing: false,
         meta: {
@@ -348,9 +348,9 @@ const TaskList: React.FC<Props> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                title="Открыть во внешнем менеджере"
+                title="Открыть в Redmine"
               >
-                <ExternalLink size={16} />
+                <img src="/redmine.ico" width="16" height="16" alt="" />
                 {lastPart && <small>{lastPart}</small>}
               </a>
             </div>
@@ -396,7 +396,7 @@ const TaskList: React.FC<Props> = ({
       {
         id: 'closed_dttm',
         accessorFn: (row) => row.closed_dttm ?? undefined,
-        header: 'Дата завершения',
+        header: 'Дата выполнения',
         size: 175,
         minSize: 175,
         enableResizing: true,
@@ -404,7 +404,7 @@ const TaskList: React.FC<Props> = ({
         sortingFn: 'alphanumeric',
         cell: (info) => {
           const closedDttm = info.getValue() as string | undefined;
-          const formatted = closedDttm ? new Date(closedDttm).toLocaleDateString('ru-RU') : '—';
+          const formatted = parseAsLocalDate(closedDttm)?.toLocaleDateString('ru-RU') ?? '—';
           return (
             <div className="task-closed-cell" title={closedDttm || 'Нет даты завершения'}>
               {formatted}

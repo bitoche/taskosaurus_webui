@@ -15,6 +15,7 @@ export interface CreateTaskDTO {
   description?: string | null;
   link_to_taskmanager?: string | null;
   due_date?: string | null;
+  closed_dttm?: string | null;
   task_status?: number | null;
   task_priority_id?: number | null;
 }

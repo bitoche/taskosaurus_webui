@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  fetchTasksRange, fetchNoDateTasks, createTask, updateTask, deleteTask,
+  fetchTasksRange, fetchNoDateTasks, createTask, updateTask, deleteTask, duplicateTask,
   fetchAllTags, fetchTaskTagsXTask,
   assignTagToTask, unassignTagFromTask, createTag,
   deleteTagGlobally, updateTag,
@@ -23,6 +23,7 @@ import DataBackupModal from './components/DataBackupModal';
 import { ChevronLeft, ChevronRight, Home, RefreshCw, Moon, Sun, Database, X, LogOut, User as UserIcon, Users, Loader2, Smartphone, Monitor, ChevronDown, ChevronUp } from 'lucide-react';
 import TagManager from './components/TagManager';
 import PriorityManager from './components/PriorityManager';
+import { getTaskClosedDateKey } from './utils/taskDate';
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -37,6 +38,7 @@ const App: React.FC = () => {
   const [modalState, setModalState] = useState<{ isOpen: boolean; task?: Task | null; defaultDate?: string }>({
     isOpen: false,
   });
+  const [newTaskFormId, setNewTaskFormId] = useState(0);
   const [isSqlModalOpen, setIsSqlModalOpen] = useState(false);
   const [backendVersion, setBackendVersion] = useState<string | null>(null);
 
@@ -420,7 +422,7 @@ const App: React.FC = () => {
     let targetDate: string | undefined;
     
     if (task.task_status === 2 && task.closed_dttm) {
-      targetDate = task.closed_dttm.slice(0, 10);
+      targetDate = getTaskClosedDateKey(task.closed_dttm) ?? undefined;
     } else if (task.due_date) {
       targetDate = task.due_date;
     }
@@ -430,105 +432,48 @@ const App: React.FC = () => {
     }
   };
 
-  const handleSaveTask = (taskData: Omit<Task, 'task_id'>, tagIds?: number[]) => {
-    if (modalState.task) {
-      // Редактирование: моментально закрываем модалку и обновляем локальный стейт
-      const taskId = modalState.task.task_id;
-      const previousTask = tasks.find(t => t.task_id === taskId);
-      const updateDto: UpdateTaskDTO = {
-        task_id: taskId,
-        title: taskData.title ?? undefined,
-        description: taskData.description ?? undefined,
-        link_to_taskmanager: taskData.link_to_taskmanager ?? undefined,
-        due_date: taskData.due_date !== undefined ? taskData.due_date : null,
-        closed_dttm: taskData.closed_dttm ?? undefined,
-        task_status: taskData.task_status ?? undefined,
-        task_priority_id: taskData.task_priority_id ?? undefined,
-      };
+  const handleSaveTask = async (
+    taskData: CreateTaskDTO,
+    tagIds: number[],
+    continueCreating: boolean,
+  ) => {
+    const task = modalState.task;
+    const saved = task
+      ? await updateTask(task.task_id, { task_id: task.task_id, ...taskData })
+      : await createTask(taskData);
 
-      setModalState({ isOpen: false });
-      setTasks(prev => prev.map(t => (t.task_id === taskId ? { ...t, ...taskData } : t)));
+    setTasks(prev => prev.some(t => t.task_id === saved.task_id)
+      ? prev.map(t => t.task_id === saved.task_id ? saved : t)
+      : [...prev, saved]);
 
-      updateTask(taskId, updateDto)
-        .then(updated => {
-          setTasks(prev => prev.map(t => (t.task_id === taskId ? { ...t, ...taskData, ...updated } : t)));
-        })
-        .catch((err: any) => {
-          console.error('Failed to update task', err);
-          if (previousTask) {
-            setTasks(prev => prev.map(t => (t.task_id === taskId ? previousTask : t)));
-          }
-          addToast(`error-task-save-${taskId}`, {
-            type: 'error',
-            message: `Ошибка сохранения задачи: ${err?.message || err}`,
-          });
+    if (!task && tagIds.length > 0) {
+      const results = await Promise.allSettled(tagIds.map(id => assignTagToTask(id, saved.task_id)));
+      const assigned = allTags.filter(tag => {
+        const index = tagIds.indexOf(tag.task_tag_id);
+        return results[index]?.status === 'fulfilled';
+      });
+      setTaskTagsMap(prev => new Map(prev).set(saved.task_id, assigned));
+      if (results.some(result => result.status === 'rejected')) {
+        addToast(`error-task-tags-${saved.task_id}`, {
+          type: 'error',
+          message: 'Задача создана, но не все теги удалось добавить',
         });
-    } else {
-      // Создание: моментально добавляем задачу с временным отрицательным id
-      // shortcut: temporary negative ID until server confirms, sufficient for single user session
-      const tempId = -Date.now();
-      const optimisticTask: Task = {
-        task_id: tempId,
-        title: taskData.title,
-        description: taskData.description ?? null,
-        link_to_taskmanager: taskData.link_to_taskmanager ?? null,
-        due_date: taskData.due_date ?? null,
-        task_status: taskData.task_status ?? 1,
-        closed_dttm: taskData.closed_dttm ?? null,
-        task_priority_id: taskData.task_priority_id ?? null,
-        created_at: new Date().toISOString(),
-      };
-
-      setModalState({ isOpen: false });
-      setTasks(prev => [...prev, optimisticTask]);
-
-      if (tagIds && tagIds.length > 0) {
-        const assignedTags = allTags.filter(t => tagIds.includes(t.task_tag_id));
-        setTaskTagsMap(prev => new Map(prev).set(tempId, assignedTags));
       }
-
-      const createDto: CreateTaskDTO = {
-        title: taskData.title,
-        description: taskData.description ?? null,
-        link_to_taskmanager: taskData.link_to_taskmanager ?? null,
-        due_date: taskData.due_date ?? undefined,
-        task_status: taskData.task_status ?? null,
-        task_priority_id: taskData.task_priority_id ?? null,
-      };
-
-      createTask(createDto)
-        .then(async created => {
-          setTasks(prev => prev.map(t => (t.task_id === tempId ? { ...t, ...created } : t)));
-          if (tagIds && tagIds.length > 0) {
-            setTaskTagsMap(prev => {
-              const next = new Map(prev);
-              const tempTags = next.get(tempId) || allTags.filter(t => tagIds.includes(t.task_tag_id));
-              next.delete(tempId);
-              next.set(created.task_id, tempTags);
-              return next;
-            });
-            try {
-              await Promise.all(tagIds.map(tid => assignTagToTask(tid, created.task_id)));
-              await loadTagsData();
-            } catch (tagErr: any) {
-              console.error('Failed to assign tags to created task', tagErr);
-            }
-          }
-        })
-        .catch((err: any) => {
-          console.error('Failed to create task', err);
-          setTasks(prev => prev.filter(t => t.task_id !== tempId));
-          setTaskTagsMap(prev => {
-            const next = new Map(prev);
-            next.delete(tempId);
-            return next;
-          });
-          addToast(`error-task-create-${tempId}`, {
-            type: 'error',
-            message: `Ошибка создания задачи "${taskData.title}": ${err?.message || err}`,
-          });
-        });
     }
+
+    if (continueCreating) {
+      setNewTaskFormId(id => id + 1);
+    } else {
+      setModalState({ isOpen: false });
+    }
+  };
+
+  const handleDuplicateTask = async (task: Task) => {
+    const duplicate = await duplicateTask(task.task_id);
+    setTasks(prev => [...prev.filter(t => t.task_id !== duplicate.task_id), duplicate]);
+    setTaskTagsMap(prev => new Map(prev).set(duplicate.task_id, prev.get(task.task_id) ?? []));
+    setModalState({ isOpen: true, task: duplicate });
+    void loadTagsData();
   };
 
   const handleDeleteTask = (taskId: number) => {
@@ -1019,20 +964,23 @@ const App: React.FC = () => {
           </div>
         </footer>
       </div>
-      <TaskModal
-        isOpen={modalState.isOpen}
-        task={modalState.task || undefined}
-        defaultDate={modalState.defaultDate}
-        onSave={handleSaveTask}
-        onDelete={() => { if (modalState.task) handleDeleteTask(modalState.task.task_id); }}
-        onClose={closeModal}
-        allTags={allTags}
-        taskTags={modalState.task ? taskTagsMap.get(modalState.task.task_id) || [] : []}
-        onAssignTag={handleAssignTag}
-        onRemoveTag={(tagId) => { if (modalState.task) handleRemoveTagFromTask(modalState.task.task_id, tagId); }}
-        onCreateTag={handleCreateTag}
-        allPriorities={allPriorities}
-      />
+      {modalState.isOpen && (
+        <TaskModal
+          key={modalState.task?.task_id ?? `new-${newTaskFormId}`}
+          task={modalState.task || undefined}
+          defaultDate={modalState.defaultDate}
+          onSave={handleSaveTask}
+          onDuplicate={handleDuplicateTask}
+          onDelete={() => { if (modalState.task) handleDeleteTask(modalState.task.task_id); }}
+          onClose={closeModal}
+          allTags={allTags}
+          taskTags={modalState.task ? taskTagsMap.get(modalState.task.task_id) || [] : []}
+          onAssignTag={handleAssignTag}
+          onRemoveTag={(tagId) => { if (modalState.task) handleRemoveTagFromTask(modalState.task.task_id, tagId); }}
+          onCreateTag={handleCreateTag}
+          allPriorities={allPriorities}
+        />
+      )}
       <div className="fixed-buttons">
         {/* Кнопка смены вида: появляется и пульсирует, когда режим не соответствует ширине экрана */}
         {isMobileView !== isPhoneScreen && (

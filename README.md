@@ -30,6 +30,8 @@ React и TypeScript-интерфейс календаря задач. Включ
 
 ## Проверка и сборка
 
+Значок Redmine основан на логотипе © 2009 Martin Herr, [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/). [Источник значка](https://github.com/edavis10/redmine_logo/blob/master/favicon.ico).
+
 ```sh
 npm run build
 ```

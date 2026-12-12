@@ -138,6 +138,7 @@ export async function createTask(task: CreateTaskDTO): Promise<Task> {
     description: task.description?.trim() || null,
     link_to_taskmanager: task.link_to_taskmanager?.trim() || null,
     due_date: normalizeDate(task.due_date) ?? null,
+    closed_dttm: normalizeDateTime(task.closed_dttm),
   };
   return request<Task>(path, {
     method: 'POST',
@@ -171,6 +172,10 @@ export async function updateTask(taskId: number, task: UpdateTaskDTO): Promise<T
 
 export async function deleteTask(taskId: number): Promise<void> {
   await request<void>(`${API_BASE}/tasks/${taskId}`, { method: 'DELETE' });
+}
+
+export async function duplicateTask(taskId: number): Promise<Task> {
+  return request<Task>(`${API_BASE}/tasks/${taskId}/duplicate`, { method: 'POST' });
 }
 
 export async function fetchTaskComments(taskId: number): Promise<TaskComment[]> {

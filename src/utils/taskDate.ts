@@ -12,9 +12,17 @@ export function formatLocalDate(date: Date): string {
 
 export function parseAsLocalDate(dttmStr?: string | null): Date | null {
   if (!dttmStr) return null;
-  const iso = dttmStr.endsWith('Z') || dttmStr.includes('+') ? dttmStr : dttmStr + 'Z';
+  const iso = /(?:Z|[+-]\d{2}:\d{2})$/i.test(dttmStr) ? dttmStr : dttmStr + 'Z';
   const d = new Date(iso);
   return isNaN(d.getTime()) ? null : d;
+}
+
+export function formatLocalDateTimeInput(value?: string | null): string {
+  const date = parseAsLocalDate(value);
+  if (!date) return '';
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${formatLocalDate(date)}T${hours}:${minutes}`;
 }
 
 /**
