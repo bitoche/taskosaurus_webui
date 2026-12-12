@@ -5,3 +5,6 @@ dist-ssr/
 .vite/
 .DS_Store
 Thumbs.db
+
+# Generated project graph
+/graphify-out/
