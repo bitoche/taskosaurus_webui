@@ -142,6 +142,8 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
 
 .workspace { min-height: 100dvh; }
 .workspace-bar {
+  position: relative;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -225,19 +227,28 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
 .mini-calendar button[aria-pressed="true"] { background: var(--accent-color); color: var(--accent-on); }
 
 .workspace-main { width: 100%; max-width: 1640px; margin-inline: auto; min-width: 0; padding: 32px clamp(24px, 3.2vw, 56px) 48px; }
-.week-calendar::before {
+.calendar-shadow, .calendar-reveal {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: clip;
+  pointer-events: none;
+}
+.calendar-shadow::before, .calendar-reveal::before {
   content: '';
   position: absolute;
-  z-index: 0;
   bottom: 8px;
   left: 3%;
   width: min(42%, 400px);
   height: min(62%, 210px);
-  background: var(--calendar-shadow-ink);
-  opacity: .10;
-  mask: var(--dinosaur-shadow) left bottom / contain no-repeat;
-  pointer-events: none;
 }
+.calendar-shadow { z-index: 0; }
+.calendar-shadow::before {
+  background: var(--calendar-shadow-ink);
+  mask: var(--dinosaur-shadow) left bottom / contain no-repeat;
+  opacity: .10;
+}
+.calendar-reveal { display: none; }
 .workspace-main[data-enter] { animation: enter-up 360ms var(--ease) both; }
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; }
 .page-heading h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.07; letter-spacing: -.035em; font-weight: 500; }
@@ -331,22 +342,41 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
   position: relative;
   isolation: isolate;
   border-radius: 0 0 15px 15px;
+  --spotlight-radius: 252px;
   animation: week-arrive 320ms var(--ease) both;
 }
 @media (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .week-calendar {
+    --dinosaur-light: radial-gradient(var(--spotlight-radius) circle at var(--spotlight-x, 0px) var(--spotlight-y, 0px),
+      rgb(0 0 0 / var(--spotlight-visible, 0)) 10%,
+      rgb(0 0 0 / calc(.8 * var(--spotlight-visible, 0))) 35%, transparent 76%);
+  }
+  .calendar-shadow {
+    mask-image: linear-gradient(#000, #000), var(--dinosaur-light);
+    mask-composite: subtract;
+  }
   .week-calendar::after {
     content: '';
     position: absolute;
-    z-index: 0;
+    z-index: 2;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
     opacity: var(--spotlight-visible, 0);
-    background: radial-gradient(252px circle at var(--spotlight-x, 0px) var(--spotlight-y, 0px),
+    mix-blend-mode: screen;
+    background: radial-gradient(var(--spotlight-radius) circle at var(--spotlight-x, 0px) var(--spotlight-y, 0px),
       color-mix(in srgb, var(--spotlight-color) 25%, transparent), transparent);
   }
+  .calendar-reveal {
+    display: block;
+    z-index: 1;
+    mask-image: var(--dinosaur-light);
+  }
+  .calendar-reveal::before {
+    background: url('/branding/tyrannosaurus-color.png') left bottom / contain no-repeat;
+  }
 }
-.week-calendar > :is(.week-dates, .week-columns) { position: relative; z-index: 1; }
+.week-calendar > :is(.week-dates, .week-columns) { position: relative; z-index: 3; }
 .week-dates, .week-columns { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .week-dates { border-bottom: 1px solid var(--border-color); }
 .week-date {
@@ -476,8 +506,14 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
 .selected-day .add-day-task { border-color: var(--border-input); color: var(--accent-color); }
 .add-day-task:hover { background: var(--accent-surface); color: var(--accent-color); border-color: var(--border-input); }
 
-.planner-lower { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: start; gap: 16px; margin-top: 16px; }
+.planner-lower { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); align-items: start; gap: 16px; margin-top: 16px; }
 .week-summary, .inbox-panel { padding: 16px; }
+@media (min-width: 721px) {
+  .week-summary { padding: 12px; }
+  .week-summary .summary-copy { min-height: 28px; }
+  .week-summary .week-progress { padding-block-start: 8px; }
+  .inbox-task-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+}
 .summary-copy, .inbox-heading { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .summary-copy { justify-content: space-between; flex-wrap: wrap; }
 .summary-copy h2, .inbox-heading h2, .settings-tools h2 { font-size: 16px; font-weight: 600; }
@@ -546,6 +582,54 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
 .theme-sample { position: relative; display: grid; place-items: center; flex: 0 0 34px; min-height: 30px; border: 1px solid var(--border-color); border-radius: 5px; font-size: 11px; }
 .theme-sample span { padding: 1px 5px; border-radius: 3px; }
 .theme-sample i { position: absolute; width: 7px; height: 7px; right: 2px; bottom: 2px; border-radius: 50%; }
+.theme-picker { position: relative; }
+.theme-picker[open] { z-index: 4; }
+.theme-picker > summary, .theme-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--control-radius);
+}
+.theme-picker > summary {
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  list-style: none;
+}
+.theme-picker > summary::-webkit-details-marker { display: none; }
+.theme-picker > summary .theme-sample { flex-basis: 30px; min-height: 26px; }
+.theme-picker > summary > svg, .theme-picker-option > svg { width: 16px; height: 16px; color: var(--text-hint); }
+.theme-picker[open] > summary > svg { transform: rotate(180deg); }
+.theme-picker > summary:hover, .theme-picker-option:hover { background: var(--surface-hover); }
+.theme-picker-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  width: min(226px, calc(100vw - 32px));
+  max-height: min(348px, 60dvh);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+.theme-picker-option {
+  min-height: 44px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.theme-picker-option[aria-pressed="true"] { background: var(--accent-surface); color: var(--accent-color); }
+.theme-picker-option:focus-visible { outline-offset: -2px; }
+.theme-picker-option > svg { margin-left: auto; color: var(--accent-color); }
+.theme-picker-option[aria-disabled="true"] { cursor: wait; }
+.theme-picker-status { display: grid; gap: 4px; padding: 8px; color: var(--text-hint); font-size: 13px; overflow-wrap: anywhere; }
 .theme-actions { display: flex; justify-content: flex-end; gap: 4px; padding: 0 8px; }
 .theme-editor { display: grid; gap: 12px; margin-top: 16px; padding: 16px; border: 1px solid var(--border-color); border-radius: var(--control-radius); }
 .theme-fields, .theme-colors, .theme-editor-actions { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
@@ -621,7 +705,8 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
   .workspace-nav button { justify-content: center; flex-direction: column; min-height: 56px; padding: 4px 2px; gap: 4px; font-size: 11px; white-space: nowrap; }
   .workspace-nav small { display: none; }
   .workspace-main { padding: 24px 12px 32px; }
-  .week-calendar::before { left: auto; right: 12px; width: 52%; height: 105px; opacity: .07; }
+  .calendar-shadow::before, .calendar-reveal::before { left: auto; right: 12px; width: 52%; height: 105px; }
+  .calendar-shadow::before { opacity: .07; }
   .page-heading { margin-bottom: 16px; }
   .page-heading h1 { font-size: clamp(26px, 7.6vw, 36px); }
   .page-heading p { margin-top: 4px; }
@@ -655,6 +740,7 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
   .brand { gap: 8px; font-size: 15px; }
   .brand img { width: 28px; height: 28px; }
   .bar-actions .icon-btn { width: 36px; }
+  .bar-actions .theme-picker > summary > svg { display: none; }
   .page-heading h1 { font-size: 24px; }
   .page-actions .primary-btn { padding-inline: 8px; font-size: 12px; gap: 4px; }
 }

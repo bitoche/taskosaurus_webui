@@ -88,7 +88,7 @@
 .preview-done span { background: var(--preview-accent); color: var(--accent-on); }
 .preview-add { width: 13px; height: 13px; color: var(--preview-mute); margin: 8px auto 0; }
 .auth-access { position: relative; display: grid; place-items: center start; grid-column: 8 / -1; min-width: 0; padding: 72px 0; }
-.auth-theme { position: absolute; top: 24px; right: 0; width: 44px; height: 44px; }
+.theme-picker.auth-theme { position: absolute; z-index: 2; top: 24px; right: 0; }
 .auth-form-wrap { width: min(100%, 352px); animation: enter-up 420ms var(--ease) 80ms both; }
 .auth-form-title { font-weight: 500; font-size: clamp(28px, 3vw, 38px); line-height: 1.15; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .auth-description { margin-top: 8px; color: var(--text-hint); }
@@ -144,5 +144,6 @@
   .preview-toolbar { padding-block: 8px; }
   .auth-access { padding: 32px 0 40px; place-items: start center; }
   .auth-form-title { padding-right: 44px; }
-  .auth-theme { top: 20px; right: max(0px, calc((100% - 360px) / 2)); }
+  .theme-picker.auth-theme { top: 20px; right: max(0px, calc((100% - 360px) / 2)); }
+  .auth-theme > summary > svg { display: none; }
 }

@@ -66,5 +66,10 @@ export function useThemePreferences(onTheme: (theme: Theme) => void, onSessionEx
     }
   }
 
-  return { preferences, loading, saving, error, save, reload: () => setAttempt(value => value + 1) };
+  const options = preferences ? [...presetThemes, ...preferences.custom_themes] : [];
+  const select = (id: string) => preferences && options.some(theme => theme.id === id)
+    ? save({ active_theme: id, custom_themes: preferences.custom_themes })
+    : Promise.resolve(false);
+
+  return { preferences, options, loading, saving, error, save, select, reload: () => setAttempt(value => value + 1) };
 }

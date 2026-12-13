@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { fetchCurrentUser, isSessionExpired } from './api';
 import { User } from './types';
 import AuthScreen from './components/AuthScreen';
-import { applyTheme, monokai, solarizedLight, Theme } from './themes';
+import { applyTheme, monokai, presetThemes, solarizedLight, Theme } from './themes';
 
 const Workspace = lazy(() => import('./Workspace'));
 
@@ -12,13 +12,18 @@ export default function App() {
   const [checking, setChecking] = useState(true);
   const [connectionError, setConnectionError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [guestDark, setGuestDark] = useState(() => document.documentElement.classList.contains('dark'));
+  const [guestTheme, setGuestTheme] = useState(() => {
+    try {
+      const saved = presetThemes.find(theme => theme.id === localStorage.getItem('guest-theme'));
+      if (saved) return saved;
+    } catch { /* Хранилище может быть отключено. */ }
+    return document.documentElement.classList.contains('dark') ? monokai : solarizedLight;
+  });
   const [accountTheme, setAccountTheme] = useState<Theme | null>(null);
   const resetSession = useCallback(() => {
     setUser(null);
     setAccountTheme(null);
   }, []);
-  const guestTheme = guestDark ? monokai : solarizedLight;
   const theme = user && accountTheme ? accountTheme : guestTheme;
 
   useEffect(() => {
@@ -38,13 +43,15 @@ export default function App() {
 
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
-    try { localStorage.setItem('theme', guestDark ? 'dark' : 'light'); } catch { /* Хранилище может быть отключено. */ }
-  }, [guestDark]);
+    try {
+      localStorage.setItem('guest-theme', guestTheme.id);
+      localStorage.setItem('theme', guestTheme.mode);
+    } catch { /* Хранилище может быть отключено. */ }
+  }, [guestTheme]);
 
-  const toggleTheme = () => setGuestDark(current => !current);
   if (checking) return <div className="app-loading" role="status"><Loader2 className="spin-loader" />Проверяем сессию</div>;
   if (!user) return <AuthScreen onSuccess={setUser} connectionError={connectionError}
-    onRetry={() => setAttempt(current => current + 1)} dark={guestDark} onTheme={toggleTheme} />;
+    onRetry={() => setAttempt(current => current + 1)} theme={guestTheme} onTheme={setGuestTheme} />;
   return (
     <Suspense fallback={<div className="app-loading" role="status"><Loader2 className="spin-loader" />Открываем календарь</div>}>
       <Workspace key={user.user_id} user={user} onSessionExpired={resetSession} theme={theme} onTheme={setAccountTheme} />

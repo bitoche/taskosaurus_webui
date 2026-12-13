@@ -177,7 +177,7 @@ export function Planner({
       </div>
       <div id={inboxContent} hidden={!inboxOnly && !inboxOpen}>
         {inbox.length > 0
-          ? <ul className="planner-task-list">{inbox.map(renderTask)}</ul>
+          ? <ul className="planner-task-list inbox-task-list">{inbox.map(renderTask)}</ul>
           : <p className="inbox-empty">Задач без срока нет</p>}
       </div>
     </section>
@@ -207,6 +207,8 @@ export function Planner({
           </div>
         </div>
         <div className="week-calendar" key={start} ref={weekFrame}>
+          <div className="calendar-shadow" aria-hidden="true" />
+          <div className="calendar-reveal" aria-hidden="true" />
           <div className="week-dates" aria-label="Дни недели">
             {days.map((day, index) => (
               <button type="button" key={day} className={`week-date${dayOff.get(day) ? ' day-off' : ''}`}

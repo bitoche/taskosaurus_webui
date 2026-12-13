@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, CalendarDays, Database, Inbox, List, Loader2, LogOut, Moon, Plus, RefreshCw, Settings2, Sun, Users, X } from 'lucide-react';
+import { Archive, CalendarDays, Database, Inbox, List, Loader2, LogOut, Plus, RefreshCw, Settings2, Users, X } from 'lucide-react';
 import {
   assignTagToTask, createPriority, createTag, createTask, deletePriority, deleteTagGlobally,
   deleteTask, duplicateTask, fetchTaskById, isSessionExpired, logoutUser,
@@ -9,7 +9,7 @@ import { CreateTaskDTO, Task, TaskTag, UpdateTaskDTO, User } from './types';
 import { useWorkspaceData } from './useWorkspaceData';
 import { useTaskDrag } from './useTaskDrag';
 import { useThemePreferences } from './useThemePreferences';
-import { monokai, solarizedLight, Theme } from './themes';
+import { Theme } from './themes';
 import { ColorChoice, priorityLabel, tagLabel } from './components/Classification';
 import { calendarDate, calendarMonth, taskDay } from './utils/calendar';
 import { formatLocalDate } from './utils/taskDate';
@@ -21,6 +21,7 @@ import CatalogSettings from './components/CatalogSettings';
 import AdminUsersModal from './components/AdminUsersModal';
 import DataBackupModal from './components/DataBackupModal';
 import ThemeSettings from './components/ThemeSettings';
+import ThemePicker from './components/ThemePicker';
 
 type View = 'calendar' | 'tasks' | 'inbox' | 'settings';
 type Notice = { id: number; type: 'error' | 'info' | 'warning'; text: string };
@@ -223,16 +224,6 @@ export default function Workspace({ user, onSessionExpired, theme, onTheme }: {
     }
   }
 
-  const dark = theme.mode === 'dark';
-  const themeLabel = dark ? 'Светлая тема' : 'Тёмная тема';
-  async function toggleTheme() {
-    if (!themes.preferences || themes.saving) {
-      setView('settings');
-      return;
-    }
-    const next = dark ? solarizedLight : monokai;
-    if (!await themes.save({ active_theme: next.id, custom_themes: themes.preferences.custom_themes })) setView('settings');
-  }
   const notifications = <div className="toast-container" aria-live="polite">
     {notices.map(notice => <div key={notice.id} className={`toast toast-${notice.type}`}>
       <span>{notice.text}</span>
@@ -251,7 +242,9 @@ export default function Workspace({ user, onSessionExpired, theme, onTheme }: {
             aria-label="Обновить данные" title="Обновить данные" disabled={data.refreshing}>
             <RefreshCw className={data.refreshing ? 'spin-icon' : undefined} />
           </button>
-          <button type="button" className="icon-btn" onClick={() => void toggleTheme()} aria-label={themeLabel} title={themeLabel}>{dark ? <Sun /> : <Moon />}</button>
+          <ThemePicker active={theme} options={themes.options} onSelect={themes.select}
+            busy={themes.loading || themes.saving} error={themes.error}
+            onRetry={!themes.preferences && !themes.loading ? themes.reload : undefined} />
           <button type="button" className="account-control" onClick={() => setTool('backup')} aria-label={`Данные аккаунта: ${user.username}`}>
             <span className="account-avatar" aria-hidden="true">{Array.from(user.username)[0]?.toLocaleUpperCase()}</span>
             <span className="account-name">{user.username}</span>

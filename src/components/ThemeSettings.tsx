@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Check, Palette, Pencil, Plus, Trash2 } from 'lucide-react';
 import { accentText, contrast, monokai, presetThemes, solarizedLight, Theme, ThemeColors } from '../themes';
 import type { useThemePreferences } from '../useThemePreferences';
+import { ThemeSwatch } from './ThemePicker';
 
 const colors: { key: keyof ThemeColors; label: string }[] = [
   { key: 'background', label: 'Фон' },
@@ -15,7 +16,7 @@ export default function ThemeSettings({ active, settings }: {
   active: Theme;
   settings: ReturnType<typeof useThemePreferences>;
 }) {
-  const { preferences, saving, loading, error, save, reload } = settings;
+  const { preferences, options, saving, loading, error, save, select, reload } = settings;
   const [draft, setDraft] = useState<Theme | null>(null);
   const custom = preferences?.custom_themes ?? [];
   const textContrast = draft ? Math.min(
@@ -61,18 +62,13 @@ export default function ThemeSettings({ active, settings }: {
       </div>}
       {preferences && <>
         <ul className="theme-list" aria-label="Доступные темы">
-          {[...presetThemes, ...custom].map(theme => {
+          {options.map(theme => {
             const selected = theme.id === active.id;
             const editable = !presetThemes.includes(theme);
             return <li key={theme.id} className="theme-tile">
               <button type="button" className="theme-choice" aria-pressed={selected} disabled={saving}
-                onClick={() => { if (!selected) void save({ active_theme: theme.id, custom_themes: custom }); }}>
-                <span className="theme-sample" aria-hidden="true" style={{
-                  background: theme.colors.background, color: theme.colors.text,
-                }}>
-                  <span style={{ background: theme.colors.surface }}>Аа</span>
-                  <i style={{ background: theme.colors.accent }} />
-                </span>
+                onClick={() => { if (!selected) void select(theme.id); }}>
+                <ThemeSwatch theme={theme} />
                 <span>{theme.name}</span>
                 {selected && <Check aria-hidden="true" />}
               </button>

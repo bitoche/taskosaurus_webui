@@ -1,10 +1,12 @@
 import { FormEvent, useRef, useState } from 'react';
-import { ArrowRight, CalendarDays, Check, Eye, EyeOff, Loader2, Moon, Plus, Sun } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, Eye, EyeOff, Loader2, Plus } from 'lucide-react';
 import { loginUser, registerWithInvite } from '../api';
 import { User } from '../types';
 import { calendarDate, stepDate, weekLabel, weekStart } from '../utils/calendar';
 import { formatLocalDate } from '../utils/taskDate';
 import { useSpotlight } from '../useSpotlight';
+import { presetThemes, Theme } from '../themes';
+import ThemePicker from './ThemePicker';
 import './AuthScreen.css';
 
 const previewDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -38,12 +40,12 @@ function CalendarPreview() {
   );
 }
 
-export default function AuthScreen({ onSuccess, connectionError, onRetry, dark, onTheme }: {
+export default function AuthScreen({ onSuccess, connectionError, onRetry, theme, onTheme }: {
   onSuccess: (user: User) => void;
   connectionError: string;
   onRetry: () => void;
-  dark: boolean;
-  onTheme: () => void;
+  theme: Theme;
+  onTheme: (theme: Theme) => void;
 }) {
   const [invite, setInvite] = useState(() => new URLSearchParams(location.search).get('invite'));
   const [username, setUsername] = useState('');
@@ -98,9 +100,12 @@ export default function AuthScreen({ onSuccess, connectionError, onRetry, dark, 
                 <CalendarPreview />
               </div>
               <div className="auth-access">
-                <button type="button" className="icon-btn auth-theme" onClick={onTheme} aria-label={dark ? 'Светлая тема' : 'Тёмная тема'}>
-                  {dark ? <Sun /> : <Moon />}
-                </button>
+                <ThemePicker className="auth-theme" active={theme} options={presetThemes} onSelect={id => {
+                  const selected = presetThemes.find(item => item.id === id);
+                  if (!selected) return false;
+                  onTheme(selected);
+                  return true;
+                }} />
                 <div className="auth-form-wrap">
                   <p className="auth-form-title" id="auth-title">{invite ? 'Создать аккаунт' : 'Вход в календарь'}</p>
                   {invite && <p className="auth-description">Регистрация по приглашению</p>}
