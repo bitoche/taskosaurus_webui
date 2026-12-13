@@ -1,6 +1,6 @@
 # Taskosaurus WebUI
 
-React и TypeScript-интерфейс календаря задач. Включает настольный и мобильный календарь, таблицу задач, редактирование тегов и приоритетов, SQL-выборки и управление учётными записями. Данные и сессии обслуживает [taskosaurus_taskmanager](https://github.com/bitoche/taskosaurus_taskmanager).
+Веб-интерфейс календаря задач на React и TypeScript. На широком экране видна вся неделя, на телефоне — задачи выбранного дня. Таблица задач, список без срока, теги, приоритеты, SQL-запросы и настройки аккаунта доступны из рабочего пространства. Данные и сессии обслуживает [taskosaurus_taskmanager](https://github.com/bitoche/taskosaurus_taskmanager).
 
 ## Быстрый старт
 
@@ -21,16 +21,18 @@ React и TypeScript-интерфейс календаря задач. Включ
 
 | Задача | Файлы |
 |---|---|
-| Сессия, загрузка задач, переключение представлений и тема | [App.tsx](src/App.tsx), [App.css](src/App.css) |
+| Сессия, рабочее пространство, синхронизация и тема | [App.tsx](src/App.tsx), [Workspace.tsx](src/Workspace.tsx), [useWorkspaceData.ts](src/useWorkspaceData.ts), [App.css](src/App.css) |
 | Запросы к серверу и типы данных | [api.ts](src/api.ts), [types.ts](src/types.ts) |
-| Календарь, карточки и даты | [CalendarStrip.tsx](src/components/CalendarStrip.tsx), [DayCard.tsx](src/components/DayCard.tsx), [MobileCalendarView.tsx](src/components/MobileCalendarView.tsx), [taskDate.ts](src/utils/taskDate.ts) |
-| Таблица, задачи без срока и редактор | [TaskList.tsx](src/components/TaskList.tsx), [UndatedTasksPanel.tsx](src/components/UndatedTasksPanel.tsx), [TaskModal.tsx](src/components/TaskModal.tsx) |
+| Календарь, повестка дня, задачи без срока и даты | [Planner.tsx](src/components/Planner.tsx), [calendar.ts](src/utils/calendar.ts), [taskDate.ts](src/utils/taskDate.ts) |
+| Таблица, редактор и справочники | [TaskList.tsx](src/components/TaskList.tsx), [TaskModal.tsx](src/components/TaskModal.tsx), [CatalogSettings.tsx](src/components/CatalogSettings.tsx) |
 | Вход, администрирование и перенос данных | [AuthScreen.tsx](src/components/AuthScreen.tsx), [AdminUsersModal.tsx](src/components/AdminUsersModal.tsx), [DataBackupModal.tsx](src/components/DataBackupModal.tsx) |
 | Праздники и выходные | [holidays.ts](src/holidays.ts) |
 
 ## Проверка и сборка
 
 Значок Redmine основан на логотипе © 2009 Martin Herr, [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/). [Источник значка](https://github.com/edavis10/redmine_logo/blob/master/favicon.ico).
+
+Встроенный шрифт [Onest](https://github.com/simpals/onest) распространяется по [SIL Open Font License](public/fonts/onest-OFL.txt).
 
 ```sh
 npm run build

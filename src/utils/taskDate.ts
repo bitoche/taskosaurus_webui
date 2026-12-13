@@ -4,7 +4,7 @@
  */
 
 export function formatLocalDate(date: Date): string {
-  const year = date.getFullYear();
+  const year = String(date.getFullYear()).padStart(4, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
@@ -12,7 +12,7 @@ export function formatLocalDate(date: Date): string {
 
 export function parseAsLocalDate(dttmStr?: string | null): Date | null {
   if (!dttmStr) return null;
-  const iso = /(?:Z|[+-]\d{2}:\d{2})$/i.test(dttmStr) ? dttmStr : dttmStr + 'Z';
+  const iso = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(dttmStr) ? dttmStr : dttmStr + 'Z';
   const d = new Date(iso);
   return isNaN(d.getTime()) ? null : d;
 }
@@ -34,7 +34,7 @@ export function getTaskClosedDateKey(closedDttm?: string | null): string | null 
   if (dt) {
     return formatLocalDate(dt);
   }
-  return closedDttm.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(closedDttm) ? closedDttm : null;
 }
 
 /**

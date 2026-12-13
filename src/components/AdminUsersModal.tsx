@@ -27,6 +27,7 @@ import {
 } from '../api';
 import { UserAdmin, InviteToken } from '../types';
 import './ManagementModals.css';
+import ModalFrame from './ModalFrame';
 
 interface AdminUsersModalProps {
   isOpen: boolean;
@@ -34,6 +35,7 @@ interface AdminUsersModalProps {
   currentAdminId: number;
   onNotify: (type: 'info' | 'warning' | 'error', message: string) => void;
   onRefreshData?: () => void;
+  notifications?: React.ReactNode;
 }
 
 export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
@@ -42,6 +44,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
   currentAdminId,
   onNotify,
   onRefreshData,
+  notifications,
 }) => {
   const [activeTab, setActiveTab] = useState<'users' | 'invites'>('users');
 
@@ -236,8 +239,8 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
   };
 
   return (
-    <div className="mgmt-modal-overlay" onClick={onClose}>
-      <div className="mgmt-modal-card mgmt-modal-card-wide" onClick={(e) => e.stopPropagation()}>
+    <ModalFrame className="mgmt-modal-overlay" labelId="admin-title" onClose={onClose}>
+      <div className="mgmt-modal-card mgmt-modal-card-wide">
         <input
           type="file"
           ref={fileInputRef}
@@ -253,7 +256,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
               <Shield size={20} />
             </div>
             <div>
-              <h2 className="mgmt-modal-title">Панель администратора</h2>
+              <h2 className="mgmt-modal-title" id="admin-title">Пользователи и приглашения</h2>
               <p className="mgmt-modal-subtitle">
                 {activeTab === 'users'
                   ? 'Управление учетными записями, сессиями и данными'
@@ -354,8 +357,8 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
                                           fontSize: 10,
                                           padding: '1px 5px',
                                           borderRadius: 4,
-                                          background: '#e0e7ff',
-                                          color: '#4338ca',
+                                          background: 'var(--accent-surface)',
+                                          color: 'var(--accent-color)',
                                         }}
                                       >
                                         Вы
@@ -392,7 +395,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
                                   disabled={isBusy}
                                   title="Сбросить сессии"
                                   className="mgmt-action-icon-btn"
-                                  style={{ color: '#d97706' }}
+                                  style={{ color: 'var(--danger)' }}
                                 >
                                   <LogOut size={16} />
                                 </button>
@@ -403,7 +406,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
                                   disabled={isBusy}
                                   title="Экспорт задач пользователя"
                                   className="mgmt-action-icon-btn"
-                                  style={{ color: '#4f46e5' }}
+                                  style={{ color: 'var(--accent-color)' }}
                                 >
                                   <Download size={16} />
                                 </button>
@@ -414,7 +417,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
                                   disabled={isBusy}
                                   title="Импорт задач в аккаунт"
                                   className="mgmt-action-icon-btn"
-                                  style={{ color: '#059669' }}
+                                  style={{ color: 'var(--accent-color)' }}
                                 >
                                   <Upload size={16} />
                                 </button>
@@ -426,7 +429,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
                                     disabled={isBusy}
                                     title="Удалить аккаунт"
                                     className="mgmt-action-icon-btn"
-                                    style={{ color: '#dc2626' }}
+                                    style={{ color: 'var(--danger)' }}
                                   >
                                     <Trash2 size={16} />
                                   </button>
@@ -581,7 +584,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
                               className="mgmt-btn-secondary"
                               style={{ height: 30, padding: '0 10px', fontSize: 11 }}
                             >
-                              {isCopied ? <Check size={13} style={{ color: '#10b981' }} /> : <Copy size={13} />}
+                              {isCopied ? <Check size={13} style={{ color: 'var(--accent-color)' }} /> : <Copy size={13} />}
                               <span>{isCopied ? 'Скопировано' : 'Ссылка'}</span>
                             </button>
                             <button
@@ -590,7 +593,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
                               disabled={deletingInviteToken === inv.token}
                               className="mgmt-action-icon-btn"
                               title="Отозвать и удалить инвайт"
-                              style={{ color: '#ef4444', height: 30, width: 30, padding: 0 }}
+                              style={{ color: 'var(--danger)', height: 30, width: 30, padding: 0 }}
                             >
                               <Trash2 size={15} />
                             </button>
@@ -612,7 +615,8 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+      {notifications}
+    </ModalFrame>
   );
 };
 

@@ -2,7 +2,9 @@ import React, { useState, useRef } from 'react';
 import { X, Download, Upload, FileText, Loader2, User as UserIcon } from 'lucide-react';
 import { exportMyData, importMyData } from '../api';
 import { ImportSummary } from '../types';
+import { formatLocalDate } from '../utils/taskDate';
 import './ManagementModals.css';
+import ModalFrame from './ModalFrame';
 
 interface DataBackupModalProps {
   isOpen: boolean;
@@ -11,6 +13,7 @@ interface DataBackupModalProps {
   role?: string;
   onNotify: (type: 'info' | 'warning' | 'error', message: string) => void;
   onRefreshData: () => void;
+  notifications?: React.ReactNode;
 }
 
 export const DataBackupModal: React.FC<DataBackupModalProps> = ({
@@ -20,6 +23,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
   role,
   onNotify,
   onRefreshData,
+  notifications,
 }) => {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -37,7 +41,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${username}_tasks_${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `${username}_tasks_${formatLocalDate(new Date())}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -81,7 +85,9 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
   };
 
   return (
-    <div className="mgmt-modal-overlay">
+    <ModalFrame className="mgmt-modal-overlay" labelId="backup-title" onClose={() => {
+      if (!importing && !exporting) onClose();
+    }} closeOnBackdrop={false}>
       <div className="mgmt-modal-card">
         {/* Заголовок */}
         <div className="mgmt-modal-header">
@@ -90,7 +96,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
               <UserIcon size={20} />
             </div>
             <div>
-              <h2 className="mgmt-modal-title">Профиль и данные</h2>
+              <h2 className="mgmt-modal-title" id="backup-title">Профиль и данные</h2>
               <p className="mgmt-modal-subtitle">
                 Профиль пользователя и резервное копирование задач
               </p>
@@ -125,7 +131,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
                 <UserIcon size={22} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
+                <div style={{ fontWeight: 600, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
                   {username}
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-hint)' }}>
@@ -133,15 +139,12 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
                 </div>
               </div>
             </div>
-            {role === 'admin' && (
-              <span className="user-role-badge">Admin</span>
-            )}
           </div>
 
           {/* Секция экспорта */}
           <div className="mgmt-section-box">
             <h3 className="mgmt-section-title">
-              <Download size={16} color="#4f46e5" />
+              <Download size={16} color="var(--accent-color)" />
               Экспорт данных (резервная копия)
             </h3>
             <p className="mgmt-section-desc">
@@ -162,7 +165,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
           {/* Секция импорта */}
           <div className="mgmt-section-box">
             <h3 className="mgmt-section-title">
-              <Upload size={16} color="#10b981" />
+              <Upload size={16} color="var(--accent-color)" />
               Импорт данных из файла
             </h3>
             <p className="mgmt-section-desc">
@@ -180,7 +183,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
             {selectedFile && (
               <div className="mgmt-file-box">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
-                  <FileText size={16} color="#059669" />
+                  <FileText size={16} color="var(--accent-color)" />
                   <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
                     {selectedFile.name}
                   </span>
@@ -211,7 +214,8 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+      {notifications}
+    </ModalFrame>
   );
 };
 

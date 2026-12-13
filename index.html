@@ -1,8 +1,14 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-type="software">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="page-type" content="software" />
+  <meta name="site-kind" content="software" />
+  <meta name="description" content="Календарь задач по неделям со списком задач без срока." />
+  <meta property="og:title" content="Task-o-Saurus — календарь задач" />
+  <meta property="og:description" content="Календарь задач по неделям со списком задач без срока." />
+  <meta name="theme-color" content="#fdf6e3" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Task-o-Saurus" />
@@ -10,15 +16,16 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Task-o-Saurus — Календарь задач</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="alternate icon" href="/favicon.ico" />
+  <link rel="icon" type="image/png" href="/branding/taskosaurus.png" />
+  <link rel="apple-touch-icon" href="/branding/taskosaurus.png" />
+  <link rel="preload" href="/fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
   <script>
     // Применяем тему до рендеринга, чтобы избежать мигания
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    }
+    try {
+      document.documentElement.classList.toggle('dark', localStorage.getItem('theme') === 'dark');
+    } catch {}
   </script>
+  <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 </head>
 <body>
   <div id="root"></div>

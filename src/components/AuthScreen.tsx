@@ -1,245 +1,144 @@
-import React, { useState, useEffect } from 'react';
-import { Lock, User as UserIcon, KeyRound, AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { FormEvent, useRef, useState } from 'react';
+import { ArrowRight, CalendarDays, Check, Eye, EyeOff, Loader2, Moon, Plus, Sun } from 'lucide-react';
 import { loginUser, registerWithInvite } from '../api';
 import { User } from '../types';
+import { calendarDate, stepDate, weekLabel, weekStart } from '../utils/calendar';
+import { formatLocalDate } from '../utils/taskDate';
+import { useSpotlight } from '../useSpotlight';
 import './AuthScreen.css';
 
-interface AuthScreenProps {
-  onSuccess: (user: User) => void;
-}
+const previewDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const previewTasks: Record<number, { title: string; done?: boolean }[]> = {
+  0: [{ title: 'План недели', done: true }],
+  1: [{ title: 'Разобрать заметки', done: true }],
+  2: [{ title: 'Обсудить макет' }, { title: 'Обновить список' }],
+  4: [{ title: 'Подвести итоги' }],
+};
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess }) => {
-  const [inviteToken, setInviteToken] = useState<string | null>(null);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  // Считываем токен инвайта из URL-параметров (например: /?invite=token)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const inv = params.get('invite');
-    if (inv) {
-      setInviteToken(inv);
-    }
-  }, []);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!username.trim() || !password) {
-      setError('Пожалуйста, заполните имя пользователя и пароль');
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
-      const user = await loginUser(username.trim(), password);
-      onSuccess(user);
-    } catch (err: any) {
-      setError(err.message || 'Ошибка входа. Проверьте правильность логина и пароля.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!username.trim() || !password) {
-      setError('Заполните все обязательные поля');
-      return;
-    }
-    if (password.length < 8) {
-      setError('Пароль должен содержать минимум 8 символов');
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError('Введенные пароли не совпадают');
-      return;
-    }
-    if (!inviteToken) {
-      setError('Отсутствует токен приглашения');
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
-      const user = await registerWithInvite(inviteToken, username.trim(), password);
-      window.history.replaceState({}, document.title, window.location.pathname);
-      onSuccess(user);
-    } catch (err: any) {
-      setError(err.message || 'Ошибка регистрации. Возможно, инвайт недействителен или устарел.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
+function CalendarPreview() {
+  const start = weekStart(formatLocalDate(new Date()));
+  const frame = useSpotlight();
   return (
-    <div className="auth-wrapper">
-      <div className="auth-card">
-        
-        {/* Заголовок */}
-        <div className="auth-header">
-          <div className="auth-icon-badge">
-            {inviteToken ? <KeyRound size={26} /> : <Lock size={26} />}
+    <div ref={frame} className="calendar-preview app-frame" data-visual data-ui="calendar"
+      data-moment="cursor-spotlight" data-moment-opts='{"radius":200,"grid":false}'
+      role="img" aria-label={`Неделя в календаре задач, ${weekLabel(start)}`}>
+      <div className="preview-toolbar"><CalendarDays /><strong>{weekLabel(start)}</strong><span>Неделя</span></div>
+      <div className="preview-week">
+        {previewDays.map((day, index) => (
+          <div className={index === 2 ? 'preview-day preview-day-selected' : 'preview-day'} key={day}>
+            <div className="preview-date"><span>{day}</span><b>{calendarDate(stepDate(start, index)).getDate()}</b></div>
+            <ul>{previewTasks[index]?.map(task => <li key={task.title} className={task.done ? 'preview-done' : undefined}>
+              <span>{task.done && <Check />}</span>{task.title}
+            </li>)}</ul>
+            <Plus className="preview-add" />
           </div>
-          <h1 className="auth-title">
-            {inviteToken ? 'Регистрация' : 'Вход в календарь'}
-          </h1>
-          <p className="auth-subtitle">
-            {inviteToken
-              ? 'Создание учетной записи по приглашению'
-              : 'Календарь и планирование задач'}
-          </p>
-        </div>
-
-        {/* Сообщение об ошибке */}
-        {error && (
-          <div className="auth-error">
-            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div>{error}</div>
-          </div>
-        )}
-
-        {/* Форма */}
-        {inviteToken ? (
-          <form onSubmit={handleRegister} className="auth-form">
-            <div className="auth-invite-badge">
-              <CheckCircle2 size={16} />
-              <span>Приглашение активно</span>
-            </div>
-
-            <div className="auth-field">
-              <label className="auth-label">Имя пользователя</label>
-              <div className="auth-input-wrapper">
-                <UserIcon size={16} className="auth-input-icon" />
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="auth-input"
-                />
-              </div>
-            </div>
-
-            <div className="auth-field">
-              <label className="auth-label">Пароль (минимум 8 символов)</label>
-              <div className="auth-input-wrapper">
-                <Lock size={16} className="auth-input-icon" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="auth-input"
-                />
-              </div>
-            </div>
-
-            <div className="auth-field">
-              <label className="auth-label">Повторите пароль</label>
-              <div className="auth-input-wrapper">
-                <Lock size={16} className="auth-input-icon" />
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="auth-input"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="auth-submit-btn"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={16} className="spin-loader" />
-                  <span>Создание аккаунта...</span>
-                </>
-              ) : (
-                <>
-                  <span>Зарегистрироваться и войти</span>
-                  <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-
-            <div style={{ textAlign: 'center', marginTop: 12 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setInviteToken(null);
-                  setError(null);
-                  window.history.replaceState({}, document.title, window.location.pathname);
-                }}
-                className="auth-link-btn"
-              >
-                Войти в существующий аккаунт
-              </button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleLogin} className="auth-form">
-            <div className="auth-field">
-              <label className="auth-label">Имя пользователя</label>
-              <div className="auth-input-wrapper">
-                <UserIcon size={16} className="auth-input-icon" />
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="auth-input"
-                />
-              </div>
-            </div>
-
-            <div className="auth-field">
-              <label className="auth-label">Пароль</label>
-              <div className="auth-input-wrapper">
-                <Lock size={16} className="auth-input-icon" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="auth-input"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="auth-submit-btn"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={16} className="spin-loader" />
-                  <span>Вход...</span>
-                </>
-              ) : (
-                <>
-                  <span>Войти</span>
-                  <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-          </form>
-        )}
-
+        ))}
       </div>
     </div>
   );
-};
+}
 
-export default AuthScreen;
+export default function AuthScreen({ onSuccess, connectionError, onRetry, dark, onTheme }: {
+  onSuccess: (user: User) => void;
+  connectionError: string;
+  onRetry: () => void;
+  dark: boolean;
+  onTheme: () => void;
+}) {
+  const [invite, setInvite] = useState(() => new URLSearchParams(location.search).get('invite'));
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+
+  function clearInvite() {
+    const url = new URL(location.href);
+    url.searchParams.delete('invite');
+    history.replaceState(history.state, '', url);
+    setInvite(null);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    setError('');
+    const name = username.trim();
+    if (!name) { setError('Введите имя пользователя'); return; }
+    if (invite && password !== confirmation) { setError('Пароли не совпадают'); return; }
+    submitting.current = true;
+    setBusy(true);
+    try {
+      const user = invite ? await registerWithInvite(invite, name, password) : await loginUser(name, password);
+      if (invite) clearInvite();
+      onSuccess(user);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Не удалось войти');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <a className="skip-link" href="#auth-username">К форме входа</a>
+      <main className="auth-page">
+        <section className="auth-shell hero" data-enter aria-labelledby="auth-product">
+          <div className="auth-wrap wrap">
+            <div className="auth-layout hero-text">
+              <div className="auth-hero">
+                <div className="brand auth-brand"><img src="/branding/taskosaurus.png" width="36" height="36" alt="" /><span>Task-o-Saurus</span></div>
+                <div className="auth-intro">
+                  <h1 id="auth-product">Календарь <br />задач</h1>
+                  <p className="hero__lead">Планируйте задачи на 7 дней, переносите сроки и отмечайте выполненное</p>
+                </div>
+                <CalendarPreview />
+              </div>
+              <div className="auth-access">
+                <button type="button" className="icon-btn auth-theme" onClick={onTheme} aria-label={dark ? 'Светлая тема' : 'Тёмная тема'}>
+                  {dark ? <Sun /> : <Moon />}
+                </button>
+                <div className="auth-form-wrap">
+                  <p className="auth-form-title" id="auth-title">{invite ? 'Создать аккаунт' : 'Вход в календарь'}</p>
+                  {invite && <p className="auth-description">Регистрация по приглашению</p>}
+                  {connectionError && <div className="auth-error" role="alert">
+                    <span>{connectionError}</span><button type="button" onClick={onRetry}>Повторить</button>
+                  </div>}
+                  <form className="auth-form" aria-labelledby="auth-title" onSubmit={submit} aria-busy={busy}>
+                    <label htmlFor="auth-username">Имя пользователя</label>
+                    <input id="auth-username" type="text" autoComplete="username" required value={username}
+                      onChange={event => setUsername(event.target.value)} />
+                    <label htmlFor="auth-password">Пароль</label>
+                    <div className="password-field">
+                      <input id="auth-password" type={showPassword ? 'text' : 'password'}
+                        autoComplete={invite ? 'new-password' : 'current-password'} required minLength={invite ? 8 : undefined}
+                        value={password} onChange={event => setPassword(event.target.value)} />
+                      <button type="button" className="icon-btn" onClick={() => setShowPassword(value => !value)}
+                        aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}>{showPassword ? <EyeOff /> : <Eye />}</button>
+                    </div>
+                    {invite && <>
+                      <label htmlFor="auth-confirmation">Повторите пароль</label>
+                      <input id="auth-confirmation" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+                        required value={confirmation} onChange={event => setConfirmation(event.target.value)} />
+                    </>}
+                    {error && <p className="auth-error" role="alert">{error}</p>}
+                    <button type="submit" className="btn btn--primary primary-btn auth-submit-btn" disabled={busy}>
+                      {busy ? 'Подождите' : invite ? 'Создать аккаунт' : 'Войти'}
+                      {busy ? <Loader2 className="spin-loader" /> : <ArrowRight />}
+                    </button>
+                    {invite && <button type="button" className="auth-link-btn" disabled={busy} onClick={() => { clearInvite(); setError(''); }}>
+                      Войти в существующий аккаунт
+                    </button>}
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </>
+  );
+}

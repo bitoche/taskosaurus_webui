@@ -18,11 +18,13 @@ import {
   Loader2
 } from 'lucide-react';
 import './SqlQueryModal.css';
+import ModalFrame from './ModalFrame';
 
 interface SqlQueryModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectTask?: (taskId: number) => void;
+  notifications?: React.ReactNode;
   user?: User | null;
 }
 
@@ -96,7 +98,7 @@ const SCHEMA_INFO: { table: string; description: string; columns: string[] }[] =
   }
 ];
 
-const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelectTask, user }) => {
+const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelectTask, user, notifications }) => {
   const presets = useMemo(() => getPresets(user), [user]);
   const [query, setQuery] = useState<string>(() => presets[0].query);
   const [loading, setLoading] = useState<boolean>(false);
@@ -120,17 +122,8 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
     }
   }, [isOpen, presets]);
 
-  // Handle escape to close
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const execution = useRef<AbortController>();
+  useEffect(() => () => execution.current?.abort(), []);
 
   const validateQuery = (sql: string): string | null => {
     const trimmed = sql.trim();
@@ -150,6 +143,7 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
   };
 
   const handleExecute = useCallback(async () => {
+    if (execution.current) return;
     const vErr = validateQuery(query);
     if (vErr) {
       setValidationError(vErr);
@@ -160,16 +154,20 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
     setValidationError(null);
     setError(null);
     setLoading(true);
+    const controller = new AbortController();
+    execution.current = controller;
 
     try {
-      const res = await executeTaskQuery(query.trim());
-      setResult(res);
+      const res = await executeTaskQuery(query.trim(), controller.signal);
+      if (!controller.signal.aborted) setResult(res);
     } catch (err: any) {
-      console.error('SQL query execution failed:', err);
-      setError(err?.message || 'Ошибка выполнения SQL-запроса');
-      setResult(null);
+      if (!controller.signal.aborted) {
+        setError(err?.message || 'Ошибка выполнения SQL-запроса');
+        setResult(null);
+      }
     } finally {
-      setLoading(false);
+      execution.current = undefined;
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [query]);
 
@@ -196,11 +194,15 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
     }, 0);
   };
 
-  const handleCopyJson = () => {
+  const handleCopyJson = async () => {
     if (!result?.rows) return;
-    navigator.clipboard.writeText(JSON.stringify(result.rows, null, 2));
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(result.rows, null, 2));
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+    } catch {
+      setError('Не удалось скопировать результат');
+    }
   };
 
   const handleExportCsv = () => {
@@ -236,23 +238,19 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
   const hasTaskIdColumn = result?.columns.some(c => c.toLowerCase() === 'task_id');
 
   return (
-    <div className="sql-modal-overlay" onClick={onClose}>
-      <div className="sql-modal-card" onClick={e => e.stopPropagation()}>
+    <ModalFrame className="sql-modal-overlay" labelId="sql-title" onClose={onClose}>
+      <div className="sql-modal-card">
         {/* Header */}
         <div className="sql-modal-header">
           <div className="sql-modal-title">
             <Database className="sql-modal-icon" size={24} />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <h2>SQL-запрос к базе задач</h2>
+                <h2 id="sql-title">SQL-запросы</h2>
                 {user?.role === 'admin' ? (
-                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 6, background: '#fef3c7', color: '#b45309', fontWeight: 600, border: '1px solid #fde68a' }}>
-                    🔑 Администратор (Вся база данных)
-                  </span>
+                  <span className="sql-scope">Вся база</span>
                 ) : (
-                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 6, background: '#d1fae5', color: '#047857', fontWeight: 600, border: '1px solid #a7f3d0' }}>
-                    🔒 Изоляция (Только ваши данные)
-                  </span>
+                  <span className="sql-scope">Мои задачи</span>
                 )}
               </div>
               <span className="sql-modal-subtitle">
@@ -320,14 +318,15 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
                   </div>
                   <div className="sql-schema-cols">
                     {s.columns.map(col => (
-                      <span
+                      <button
+                        type="button"
                         key={col}
                         className="sql-schema-col-pill clickable"
                         onClick={() => handleInsertText(col.split(' ')[0])}
                         title="Кликните, чтобы вставить колонку"
                       >
                         {col}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -338,7 +337,7 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
           {/* Editor */}
           <div className="sql-editor-container">
             <div className="sql-editor-header">
-              <span className="sql-editor-label">SQL-запрос (Ctrl+Enter для запуска):</span>
+              <label className="sql-editor-label" htmlFor="sql-editor">Запрос <kbd>Ctrl</kbd> + <kbd>Enter</kbd></label>
               <button
                 className="sql-editor-clear-btn"
                 onClick={() => {
@@ -351,6 +350,7 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
               </button>
             </div>
             <textarea
+              id="sql-editor"
               ref={textareaRef}
               className="sql-editor-textarea"
               value={query}
@@ -359,7 +359,6 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
                 if (validationError) setValidationError(null);
               }}
               onKeyDown={handleKeyDownInEditor}
-              placeholder="Введите SELECT-запрос (например, SELECT task_id, title FROM task WHERE task_status = 1)..."
               rows={5}
               spellCheck={false}
             />
@@ -404,12 +403,12 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
                 <div className="sql-results-count">
                   Найдено записей: <strong>{result.count}</strong>
                   {result.is_isolated && (
-                    <span style={{ marginLeft: 8, padding: '2px 6px', borderRadius: 4, background: '#ecfdf5', color: '#059669', fontSize: '0.8em', fontWeight: 500, border: '1px solid #a7f3d0' }}>
-                      🔒 Автоматически изолировано по вашему аккаунту
+                    <span className="sql-scope">
+                      Только задачи вашего аккаунта
                     </span>
                   )}
                   {result.has_more && (
-                    <span className="sql-has-more-badge" style={{ marginLeft: 8, color: '#f59e0b', fontSize: '0.85em' }}>
+                    <span className="sql-scope">
                       (показаны первые {result.count} строк, лимит выборки)
                     </span>
                   )}
@@ -456,20 +455,12 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
                     </thead>
                     <tbody>
                       {result.rows.map((row, rowIdx) => {
-                        const taskId = row.task_id ?? row.TASK_ID;
-                        const isClickable = taskId !== undefined && taskId !== null && onSelectTask;
+                        const taskColumn = result.columns.find(col => col.toLowerCase() === 'task_id');
+                        const taskId = taskColumn ? Number(row[taskColumn]) : NaN;
+                        const isClickable = Number.isSafeInteger(taskId) && taskId > 0 && Boolean(onSelectTask);
 
                         return (
-                          <tr
-                            key={rowIdx}
-                            className={isClickable ? 'sql-tr-clickable' : ''}
-                            onClick={() => {
-                              if (isClickable && typeof taskId === 'number') {
-                                onSelectTask(taskId);
-                              }
-                            }}
-                            title={isClickable ? `Открыть задачу #${taskId}` : undefined}
-                          >
+                          <tr key={rowIdx}>
                             <td className="sql-td-index">{rowIdx + 1}</td>
                             {result.columns.map(col => {
                               const val = row[col];
@@ -498,9 +489,10 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
                                 );
                               } else if (isTaskIdCol && isClickable) {
                                 content = (
-                                  <span className="sql-task-id-badge">
+                                  <button type="button" className="sql-task-id-badge" onClick={() => onSelectTask?.(taskId)}
+                                    aria-label={`Открыть задачу №${taskId}`}>
                                     {val} <ExternalLink size={12} />
-                                  </span>
+                                  </button>
                                 );
                               } else {
                                 content = String(val);
@@ -519,7 +511,8 @@ const SqlQueryModal: React.FC<SqlQueryModalProps> = ({ isOpen, onClose, onSelect
           )}
         </div>
       </div>
-    </div>
+      {notifications}
+    </ModalFrame>
   );
 };
 

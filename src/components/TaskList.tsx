@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useCallback, useRef, useEffect } from 'react';
-import { Task, TaskTag } from '../types';
+import { Task, TaskPriority, TaskTag } from '../types';
 import {
   useReactTable,
   getCoreRowModel,
@@ -11,6 +11,8 @@ import {
 } from '@tanstack/react-table';
 import { CheckCircle2, AlertCircle, Gauge, Search, Edit, Trash2, X } from 'lucide-react';
 import { getCompletionDiff, parseAsLocalDate } from '../utils/taskDate';
+import { ColorLabel, priorityLabel, tagLabel } from './Classification';
+import RedmineLink from './RedmineLink';
 import './TaskList.css';
 
 interface Props {
@@ -20,6 +22,9 @@ interface Props {
   onToggleStatus: (taskId: number, newStatus: number) => void;
   onEditTask: (task: Task) => void;
   onDeleteTask: (task: Task) => void;
+  pending: ReadonlySet<number>;
+  priorities: TaskPriority[];
+  today: string;
 }
 
 type TaskRowData = Task & {
@@ -62,8 +67,12 @@ const TaskList: React.FC<Props> = ({
   onToggleStatus,
   onEditTask,
   onDeleteTask,
+  pending,
+  priorities,
+  today,
 }) => {
   const tableWrapperRef = useRef<HTMLDivElement>(null);
+  const priorityMap = useMemo(() => new Map(priorities.map(priority => [priority.priority_id, priority])), [priorities]);
   const [wrapperWidth, setWrapperWidth] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       return Math.max(800, window.innerWidth - 64);
@@ -105,6 +114,8 @@ const TaskList: React.FC<Props> = ({
   });
 
   const [isResizingCol, setIsResizingCol] = useState<string | null>(null);
+  const stopResize = useRef<() => void>();
+  useEffect(() => () => stopResize.current?.(), []);
 
   const nonTitleTotal = useMemo(() => {
     return (
@@ -136,6 +147,7 @@ const TaskList: React.FC<Props> = ({
     (targetCol: 'created_at' | 'due_date' | 'task_status' | 'closed_dttm', e: React.MouseEvent | React.TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      stopResize.current?.();
 
       const startX = 'touches' in e ? e.touches[0].clientX : e.clientX;
       const startWidth = columnWidths[targetCol] ?? DEFAULT_COLUMN_SIZES[targetCol];
@@ -172,6 +184,8 @@ const TaskList: React.FC<Props> = ({
         window.removeEventListener('mouseup', onEnd);
         window.removeEventListener('touchmove', onMove);
         window.removeEventListener('touchend', onEnd);
+        window.removeEventListener('touchcancel', onEnd);
+        stopResize.current = undefined;
         setIsResizingCol(null);
       };
 
@@ -179,13 +193,14 @@ const TaskList: React.FC<Props> = ({
       window.addEventListener('mouseup', onEnd);
       window.addEventListener('touchmove', onMove, { passive: false });
       window.addEventListener('touchend', onEnd);
+      window.addEventListener('touchcancel', onEnd);
+      stopResize.current = onEnd;
     },
     [columnWidths, wrapperWidth, nonTitleTotal]
   );
 
   const data = useMemo<TaskRowData[]>(() => {
-    const now = new Date();
-    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayUtc = Date.parse(today);
 
     return tasks.map((task) => {
       const isCompleted = task.task_status === 2;
@@ -213,7 +228,7 @@ const TaskList: React.FC<Props> = ({
       }
       return { ...task, isCompleted, overdue, overdueClosed, earlyClosed };
     });
-  }, [tasks]);
+  }, [tasks, today]);
 
   const columns = useMemo<ColumnDef<TaskRowData>[]>(
     () => [
@@ -227,26 +242,34 @@ const TaskList: React.FC<Props> = ({
         },
         cell: (info) => {
           const task = info.row.original;
+          const priority = task.task_priority_id == null ? undefined : priorityMap.get(task.task_priority_id);
+          const tags = taskTagsMap.get(task.task_id) ?? [];
           return (
-            <div className="task-title-cell" title={task.description || task.title}>
+            <span className="task-title-cell" title={task.description || task.title}>
               <span className="task-id-badge">#{task.task_id}</span>
-              <span className="task-title-text">{info.getValue() as string}</span>
-            </div>
+              <span className="task-title-details">
+                <span className="task-title-text">{info.getValue() as string}</span>
+                <span className="table-labels">
+                  {priority && <ColorLabel {...priorityLabel(priority)} />}
+                  {tags.map(tag => <ColorLabel key={tag.task_tag_id} {...tagLabel(tag)} />)}
+                </span>
+              </span>
+            </span>
           );
         },
       },
       {
         id: 'created_at',
-        accessorFn: (row) => row.created_at ?? undefined,
+        accessorFn: (row) => parseAsLocalDate(row.created_at)?.getTime(),
         header: 'Дата создания',
         size: 155,
         minSize: 155,
         enableResizing: true,
         sortUndefined: 'last',
-        sortingFn: 'alphanumeric',
+        sortingFn: 'basic',
         cell: (info) => {
-          const createdAt = info.getValue() as string | undefined;
-          const formatted = createdAt ? new Date(createdAt).toLocaleDateString('ru-RU') : '—';
+          const createdAt = info.row.original.created_at;
+          const formatted = parseAsLocalDate(createdAt)?.toLocaleDateString('ru') ?? '—';
           return (
             <div className="task-created-cell" title={createdAt || 'Нет даты'}>
               {formatted}
@@ -332,29 +355,7 @@ const TaskList: React.FC<Props> = ({
           className: 'task-link-td',
           thClassName: 'task-th-link',
         },
-        cell: (info) => {
-          const link = info.row.original.link_to_taskmanager;
-          if (!link) return null;
-          const parts = link.split('/').filter(Boolean);
-          let lastPartCalc = parts[parts.length - 1] || '';
-          if (!/^\d+$/.test(lastPartCalc)) {
-            lastPartCalc = '';
-          }
-          const lastPart = lastPartCalc;
-          return (
-            <div className="task-link-cell">
-              <a
-                href={link.startsWith('http') ? link : `https://${link}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                title="Открыть ссылку"
-              >
-                <small>{lastPart || 'Открыть'}</small>
-              </a>
-            </div>
-          );
-        },
+        cell: (info) => <RedmineLink value={info.row.original.link_to_taskmanager} />,
       },
       {
         accessorKey: 'task_status',
@@ -370,21 +371,8 @@ const TaskList: React.FC<Props> = ({
         cell: (info) => {
           const task = info.row.original;
           const isCompleted = task.isCompleted;
-          const tags = taskTagsMap.get(task.task_id) || [];
           return (
             <div className="task-status-cell">
-              {tags.length > 0 && (
-                <div className="task-status-tags">
-                  {tags.map((tag) => (
-                    <span
-                      key={tag.task_tag_id}
-                      className="task-status-tag-dot"
-                      title={tag.tag_text}
-                      style={{ backgroundColor: tag.tag_color }}
-                    />
-                  ))}
-                </div>
-              )}
               <span className={`task-status-label ${isCompleted ? 'status-label-completed' : 'status-label-active'}`}>
                 {isCompleted ? 'Выполнена' : 'Активна'}
               </span>
@@ -394,15 +382,15 @@ const TaskList: React.FC<Props> = ({
       },
       {
         id: 'closed_dttm',
-        accessorFn: (row) => row.closed_dttm ?? undefined,
+        accessorFn: (row) => parseAsLocalDate(row.closed_dttm)?.getTime(),
         header: 'Дата выполнения',
         size: 175,
         minSize: 175,
         enableResizing: true,
         sortUndefined: 'last',
-        sortingFn: 'alphanumeric',
+        sortingFn: 'basic',
         cell: (info) => {
-          const closedDttm = info.getValue() as string | undefined;
+          const closedDttm = info.row.original.closed_dttm;
           const formatted = parseAsLocalDate(closedDttm)?.toLocaleDateString('ru-RU') ?? '—';
           return (
             <div className="task-closed-cell" title={closedDttm || 'Нет даты завершения'}>
@@ -413,7 +401,7 @@ const TaskList: React.FC<Props> = ({
       },
       {
         id: 'actions',
-        header: '',
+        header: 'Действия',
         size: 115,
         minSize: 115,
         enableSorting: false,
@@ -425,6 +413,7 @@ const TaskList: React.FC<Props> = ({
             <div className="task-actions-group">
               <button
                 className="status-toggle-btn-list"
+                disabled={pending.has(task.task_id)}
                 onClick={(e) => {
                   e.stopPropagation();
                   const newStatus = isCompleted ? 1 : 2;
@@ -439,6 +428,7 @@ const TaskList: React.FC<Props> = ({
               </button>
               <button
                 className="edit-btn-list"
+                disabled={pending.has(task.task_id)}
                 onClick={(e) => {
                   e.stopPropagation();
                   onEditTask(task);
@@ -449,6 +439,7 @@ const TaskList: React.FC<Props> = ({
               </button>
               <button
                 className="delete-btn-list"
+                disabled={pending.has(task.task_id)}
                 onClick={(e) => {
                   e.stopPropagation();
                   onDeleteTask(task);
@@ -462,7 +453,7 @@ const TaskList: React.FC<Props> = ({
         },
       },
     ],
-    [taskTagsMap, onToggleStatus, onEditTask, onDeleteTask]
+    [taskTagsMap, priorityMap, onToggleStatus, onEditTask, onDeleteTask, pending]
   );
 
   // Глобальный фильтр: поиск по всем полям задачи + поиск по id с # и без него
@@ -500,11 +491,12 @@ const TaskList: React.FC<Props> = ({
         task.task_status != null ? String(task.task_status) : '',
         task.task_status === 2 ? 'выполнена' : 'активна',
         String(task.task_priority_id ?? ''),
+        priorityMap.get(task.task_priority_id ?? 0)?.priority_name ?? '',
       ];
 
       return fields.some((f) => String(f).toLowerCase().includes(search));
     },
-    [taskTagsMap]
+    [taskTagsMap, priorityMap]
   );
 
   const table = useReactTable({
@@ -531,8 +523,7 @@ const TaskList: React.FC<Props> = ({
     <div className="task-list-container">
       <div className="task-list-header">
         <div className="task-list-title-wrap">
-          <h3 title="Shift + Left click - мультисортировка">📋 Список задач</h3>
-          <span className="task-list-count-badge">
+          <span className="task-list-count-badge" aria-live="polite">
             {globalFilter ? `${rowCount} из ${totalCount}` : totalCount}
           </span>
         </div>
@@ -540,7 +531,8 @@ const TaskList: React.FC<Props> = ({
           <Search size={16} className="task-list-search-icon" />
           <input
             type="text"
-            placeholder="Поиск по всем полям..."
+            aria-label="Поиск задач"
+            placeholder="Поиск задач"
             value={globalFilter ?? ''}
             onChange={(e) => setGlobalFilter(e.target.value)}
           />
@@ -555,9 +547,23 @@ const TaskList: React.FC<Props> = ({
             </button>
           )}
         </div>
+        <label className="mobile-task-sort">
+          <span className="sr-only">Сортировка задач</span>
+          <select value={sorting[0]?.id ?? ''} onChange={event => {
+            const id = event.target.value;
+            setSorting(id ? [{ id, desc: id === 'created_at' || id === 'closed_dttm' }] : []);
+          }}>
+            <option value="">Без сортировки</option>
+            <option value="task_status">По статусу</option>
+            <option value="title">По названию</option>
+            <option value="due_date">По сроку</option>
+            <option value="created_at">По дате создания</option>
+            <option value="closed_dttm">По дате выполнения</option>
+          </select>
+        </label>
       </div>
 
-      <div className="task-list-table-wrapper" ref={tableWrapperRef}>
+      <div className="task-list-table-wrapper" ref={tableWrapperRef} tabIndex={0} role="region" aria-label="Таблица задач">
         <table
           className="task-list-table"
           style={{
@@ -588,24 +594,21 @@ const TaskList: React.FC<Props> = ({
                     <th
                       key={header.id}
                       colSpan={header.colSpan}
+                      scope="col"
+                      aria-sort={isSorted ? isSorted === 'asc' ? 'ascending' : 'descending' : undefined}
                       style={{ width: `${getColWidth(header.column.id)}px` }}
                       className={`task-th ${canSort ? 'sortable' : ''} ${meta?.thClassName || ''}`}
                     >
-                      <div
-                        className="th-content"
-                        onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
-                        title={canSort ? 'Нажмите для сортировки (Shift+клик для мультисортировки)' : undefined}
-                      >
+                      {canSort ? <button type="button" className="th-content" onClick={header.column.getToggleSortingHandler()}
+                        title="Сортировать. Shift добавляет столбец">
                         {flexRender(header.column.columnDef.header, header.getContext())}
-                        {canSort && (
-                          <span className="sort-indicator">
+                          <span className="sort-indicator" aria-hidden="true">
                             {{
                               asc: ' ↑',
                               desc: ' ↓',
                             }[isSorted as string] ?? ' ↕'}
                           </span>
-                        )}
-                      </div>
+                      </button> : <span className="th-content">{flexRender(header.column.columnDef.header, header.getContext())}</span>}
                       {resizableTarget && (
                         <div
                           onMouseDown={(e) => handleResizeStart(resizableTarget, e)}
@@ -633,7 +636,6 @@ const TaskList: React.FC<Props> = ({
                 <tr
                   key={row.id}
                   className={`task-row ${row.original.isCompleted ? 'completed-row' : ''}`}
-                  onClick={() => onTaskClick(row.original)}
                 >
                   {row.getVisibleCells().map((cell) => {
                     const meta = cell.column.columnDef.meta as { className?: string } | undefined;
@@ -641,9 +643,13 @@ const TaskList: React.FC<Props> = ({
                       <td
                         key={cell.id}
                         className={meta?.className || ''}
+                        data-column={cell.column.id}
                         style={{ width: `${getColWidth(cell.column.id)}px` }}
                       >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {cell.column.id === 'title' ? <button type="button" className="task-row-link"
+                          aria-label={`Показать в календаре: ${row.original.title}`} onClick={() => onTaskClick(row.original)}>
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </button> : flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     );
                   })}

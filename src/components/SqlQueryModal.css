@@ -7,7 +7,6 @@
   right: 0;
   bottom: 0;
   background-color: var(--overlay-bg, rgba(0, 0, 0, 0.65));
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -28,16 +27,16 @@
 }
 
 .sql-modal-card {
-  background: var(--bg-modal, #ffffff);
-  color: var(--text-primary, #1e293b);
+  background: var(--bg-modal, var(--surface));
+  color: var(--text-primary);
   border-radius: 16px;
   width: 100%;
   max-width: 1100px;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
-  border: 1px solid var(--border-color, #e2e8f0);
+  box-shadow: var(--shadow-float);
+  border: 1px solid var(--border-color);
   overflow: hidden;
 }
 
@@ -47,8 +46,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 1.25rem 1.75rem;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
-  background: var(--bg-element, rgba(255, 255, 255, 0.8));
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-element, var(--surface));
 }
 
 .sql-modal-title {
@@ -58,38 +57,38 @@
 }
 
 .sql-modal-icon {
-  color: #6366f1;
+  color: var(--accent-color);
   flex-shrink: 0;
 }
 
 .sql-modal-title h2 {
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: 600;
   margin: 0;
   line-height: 1.3;
 }
 
 .sql-modal-subtitle {
   font-size: 0.825rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .sql-modal-close-btn {
   background: transparent;
   border: none;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 0.5rem;
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
 }
 
 .sql-modal-close-btn:hover {
-  background: var(--bg-element-hover, rgba(0, 0, 0, 0.05));
-  color: var(--text-primary, #0f172a);
+  background: var(--bg-element-hover, var(--surface-hover));
+  color: var(--text-primary);
 }
 
 /* Body */
@@ -111,7 +110,7 @@
 .sql-section-label {
   font-size: 0.825rem;
   font-weight: 600;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -128,25 +127,25 @@
   gap: 0.4rem;
   padding: 0.45rem 0.85rem;
   border-radius: 8px;
-  background: var(--bg-secondary-btn, #f1f5f9);
-  color: var(--text-primary, #334155);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-secondary-btn, var(--surface-soft));
+  color: var(--text-primary, var(--text-secondary));
+  border: 1px solid var(--border-color);
   font-size: 0.825rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
 }
 
 .sql-preset-btn:hover {
-  background: var(--bg-element-hover, #e2e8f0);
-  border-color: #cbd5e1;
+  background: var(--bg-element-hover, var(--border-color));
+  border-color: var(--border-color);
   transform: translateY(-1px);
 }
 
 .sql-preset-btn.active {
-  background: #6366f1;
-  color: #ffffff;
-  border-color: #6366f1;
+  background: var(--accent-color);
+  color: var(--surface);
+  border-color: var(--accent-color);
   box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
 }
 
@@ -163,7 +162,7 @@
   border: none;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #6366f1;
+  color: var(--accent-color);
   cursor: pointer;
   padding: 0.25rem 0;
   transition: opacity 0.15s;
@@ -179,8 +178,8 @@
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 0.75rem;
   padding: 1rem;
-  background: var(--bg-element, rgba(0, 0, 0, 0.02));
-  border: 1px dashed var(--border-color, #cbd5e1);
+  background: var(--bg-element, var(--surface-soft));
+  border: 1px dashed var(--border-color);
   border-radius: 10px;
 }
 
@@ -188,10 +187,10 @@
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  background: var(--bg-card, rgba(255, 255, 255, 0.5));
+  background: var(--bg-card, var(--surface));
   padding: 0.6rem 0.75rem;
   border-radius: 8px;
-  border: 1px solid var(--border-color, #e2e8f0);
+  border: 1px solid var(--border-color);
 }
 
 .sql-schema-card-header {
@@ -203,14 +202,14 @@
 
 .sql-schema-table-name {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Courier New', monospace;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.85rem;
-  color: #6366f1;
+  color: var(--accent-color);
 }
 
 .sql-schema-table-desc {
   font-size: 0.75rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .sql-schema-cols {
@@ -222,23 +221,23 @@
 .sql-schema-col-pill {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Courier New', monospace;
   font-size: 0.725rem;
-  background: var(--bg-secondary-btn, #f1f5f9);
+  background: var(--bg-secondary-btn, var(--surface-soft));
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
-  color: var(--text-secondary, #475569);
-  border: 1px solid var(--border-color, #e2e8f0);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
 }
 
 .clickable {
   cursor: pointer;
   user-select: none;
-  transition: all 0.1s ease;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
 }
 
 .clickable:hover {
-  background: #6366f1;
-  color: #ffffff;
-  border-color: #6366f1;
+  background: var(--accent-color);
+  color: var(--surface);
+  border-color: var(--accent-color);
 }
 
 /* Editor */
@@ -257,7 +256,7 @@
 .sql-editor-label {
   font-size: 0.825rem;
   font-weight: 600;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .sql-editor-clear-btn {
@@ -267,16 +266,16 @@
   background: transparent;
   border: none;
   font-size: 0.775rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 0.2rem 0.5rem;
   border-radius: 6px;
-  transition: all 0.15s;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
 }
 
 .sql-editor-clear-btn:hover {
-  background: var(--bg-element-hover, rgba(0, 0, 0, 0.05));
-  color: var(--text-primary, #0f172a);
+  background: var(--bg-element-hover, var(--surface-hover));
+  color: var(--text-primary);
 }
 
 .sql-editor-textarea {
@@ -285,9 +284,9 @@
   font-size: 0.925rem;
   line-height: 1.5;
   padding: 0.875rem 1rem;
-  background: var(--bg-comment, #f8fafc);
-  color: var(--text-primary, #0f172a);
-  border: 1px solid var(--border-input, #cbd5e1);
+  background: var(--bg-comment, var(--surface-soft));
+  color: var(--text-primary);
+  border: 1px solid var(--border-input, var(--border-color));
   border-radius: 10px;
   resize: vertical;
   min-height: 110px;
@@ -297,14 +296,14 @@
 }
 
 .dark .sql-editor-textarea {
-  background: #181824;
-  border-color: #3b3b55;
-  color: #e2e8f0;
+  background: var(--paper);
+  border-color: var(--surface-hover);
+  color: var(--border-color);
 }
 
 .sql-editor-textarea:focus {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px var(--accent-surface);
 }
 
 /* Action Row */
@@ -318,20 +317,20 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background: #6366f1;
-  color: #ffffff;
+  background: var(--accent-color);
+  color: var(--surface);
   border: none;
   border-radius: 8px;
   padding: 0.65rem 1.25rem;
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.3);
-  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px var(--border-color);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
 }
 
 .sql-run-btn:hover:not(:disabled) {
-  background: #4f46e5;
+  background: var(--accent-color);
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.45);
   transform: translateY(-1px);
 }
@@ -341,7 +340,7 @@
 }
 
 .sql-run-btn:disabled {
-  background: #94a3b8;
+  background: var(--text-hint);
   cursor: not-allowed;
   box-shadow: none;
   opacity: 0.7;
@@ -349,12 +348,12 @@
 
 .sql-shortcut-hint {
   font-size: 0.8rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .sql-shortcut-hint kbd {
-  background: var(--bg-secondary-btn, #e2e8f0);
-  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-secondary-btn, var(--border-color));
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 0.15rem 0.4rem;
   font-family: inherit;
@@ -385,27 +384,27 @@
 }
 
 .sql-alert-warning {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fde68a;
+  background: var(--danger-surface);
+  color: var(--danger);
+  border: 1px solid var(--border-color);
 }
 
 .dark .sql-alert-warning {
-  background: #451a03;
-  color: #fde68a;
-  border-color: #78350f;
+  background: var(--danger-surface);
+  color: var(--border-color);
+  border-color: var(--danger-surface);
 }
 
 .sql-alert-error {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
+  background: var(--danger-surface);
+  color: var(--danger);
+  border: 1px solid var(--danger-surface);
 }
 
 .dark .sql-alert-error {
-  background: #450a0a;
-  color: #fca5a5;
-  border-color: #7f1d1d;
+  background: var(--danger-surface);
+  color: var(--danger);
+  border-color: var(--danger);
 }
 
 .sql-alert-content {
@@ -427,7 +426,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  border-top: 1px solid var(--border-color, #e2e8f0);
+  border-top: 1px solid var(--border-color);
   padding-top: 1.25rem;
 }
 
@@ -441,17 +440,17 @@
 
 .sql-results-count {
   font-size: 0.9rem;
-  color: var(--text-primary, #1e293b);
+  color: var(--text-primary);
 }
 
 .sql-clickable-hint {
   margin-left: 0.5rem;
   font-size: 0.8rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .sql-clickable-hint code {
-  background: var(--bg-secondary-btn, #e2e8f0);
+  background: var(--bg-secondary-btn, var(--border-color));
   padding: 0.1rem 0.3rem;
   border-radius: 4px;
 }
@@ -467,25 +466,25 @@
   gap: 0.4rem;
   padding: 0.45rem 0.85rem;
   border-radius: 8px;
-  background: var(--bg-secondary-btn, #f1f5f9);
-  color: var(--text-primary, #334155);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-secondary-btn, var(--surface-soft));
+  color: var(--text-primary, var(--text-secondary));
+  border: 1px solid var(--border-color);
   font-size: 0.825rem;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
 }
 
 .sql-secondary-btn:hover {
-  background: var(--bg-element-hover, #e2e8f0);
+  background: var(--bg-element-hover, var(--border-color));
   transform: translateY(-1px);
 }
 
 .sql-no-results {
   padding: 2rem;
   text-align: center;
-  color: var(--text-secondary, #64748b);
-  background: var(--bg-comment, #f8fafc);
+  color: var(--text-secondary);
+  background: var(--bg-comment, var(--surface-soft));
   border-radius: 8px;
   font-size: 0.9rem;
 }
@@ -494,9 +493,9 @@
 .sql-table-wrapper {
   max-height: 380px;
   overflow: auto;
-  border: 1px solid var(--border-color, #e2e8f0);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: inset 0 1px 3px var(--surface-hover);
 }
 
 .sql-results-table {
@@ -509,18 +508,18 @@
 .sql-results-table th {
   position: sticky;
   top: 0;
-  background: var(--bg-element, #f8fafc);
-  color: var(--text-secondary, #475569);
+  background: var(--bg-element, var(--surface-soft));
+  color: var(--text-secondary);
   font-weight: 600;
   padding: 0.65rem 0.875rem;
-  border-bottom: 2px solid var(--border-color, #cbd5e1);
+  border-bottom: 2px solid var(--border-color);
   white-space: nowrap;
   z-index: 2;
 }
 
 .sql-results-table td {
   padding: 0.6rem 0.875rem;
-  border-bottom: 1px solid var(--border-color, #f1f5f9);
+  border-bottom: 1px solid var(--border-color, var(--surface-soft));
   max-width: 320px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -530,13 +529,13 @@
 .sql-th-index, .sql-td-index {
   width: 40px;
   text-align: center;
-  color: var(--text-meta, #94a3b8);
+  color: var(--text-meta, var(--text-hint));
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
 
 .sql-results-table tbody tr:hover {
-  background: var(--bg-task-item-hover, rgba(99, 102, 241, 0.04));
+  background: var(--bg-task-item-hover, var(--surface-soft));
 }
 
 .sql-tr-clickable {
@@ -545,23 +544,23 @@
 }
 
 .sql-tr-clickable:hover {
-  background: rgba(99, 102, 241, 0.08) !important;
+  background: var(--accent-surface) !important;
 }
 
 .dark .sql-tr-clickable:hover {
-  background: rgba(99, 102, 241, 0.2) !important;
+  background: var(--accent-surface) !important;
 }
 
 .sql-val-null {
   font-style: italic;
-  color: var(--text-meta, #94a3b8);
+  color: var(--text-meta, var(--text-hint));
   font-size: 0.8rem;
 }
 
 .sql-val-bool {
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-weight: 600;
-  color: #6366f1;
+  color: var(--accent-color);
 }
 
 .sql-color-preview {
@@ -584,21 +583,24 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  background: rgba(99, 102, 241, 0.12);
-  color: #4f46e5;
+  background: var(--accent-surface);
+  color: var(--accent-color);
   font-weight: 600;
   padding: 0.15rem 0.45rem;
   border-radius: 6px;
+  border: 1px solid var(--border-color);
+  min-height: 32px;
   font-size: 0.8rem;
 }
 
 .dark .sql-task-id-badge {
-  background: rgba(99, 102, 241, 0.25);
-  color: #a5b4fc;
+  background: var(--accent-surface);
+  color: var(--accent-color);
 }
+.sql-task-id-badge:hover { border-color: var(--accent-color); }
 
 .text-success {
-  color: #16a34a;
+  color: var(--accent-color);
 }
 
 /* Custom Scrollbars for SQL table */
@@ -608,14 +610,14 @@
 }
 
 .sql-table-wrapper::-webkit-scrollbar-track {
-  background: var(--bg-scrollbar-track, #f1f5f9);
+  background: var(--bg-scrollbar-track, var(--surface-soft));
 }
 
 .sql-table-wrapper::-webkit-scrollbar-thumb {
-  background: var(--bg-scrollbar-thumb, #cbd5e1);
+  background: var(--bg-scrollbar-thumb, var(--border-color));
   border-radius: 4px;
 }
 
 .sql-table-wrapper::-webkit-scrollbar-thumb:hover {
-  background: var(--bg-scrollbar-thumb-hover, #94a3b8);
+  background: var(--bg-scrollbar-thumb-hover, var(--text-hint));
 }

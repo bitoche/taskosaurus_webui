@@ -14,6 +14,7 @@ import {
   InviteToken,
   ImportSummary,
 } from './types';
+import { ThemePreferences } from './themes';
 
 const API_BASE = '/api';
 
@@ -30,105 +31,90 @@ function normalizeDateTime(dateTime?: string | null): string | null | undefined 
   return dateTime;
 }
 
-function logRequest(method: string, path: string) {
-  console.log(`[API →] ${method} ${path}`);
+class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+  }
 }
 
-function logResponse(path: string, data: any, error?: string, status?: number) {
-  if (error) {
-    if (path === `${API_BASE}/auth/me` && status === 401) {
-      // Ожидаемый ответ при проверке сессии неавторизованного пользователя
-      return;
-    }
-    console.error(`[API ←] ${path} ERROR: ${error}`);
-  } else {
-    console.log(`[API ←] ${path} data:`, data);
-  }
+export function isSessionExpired(error: unknown) {
+  return error instanceof ApiError && error.status === 401;
+}
+
+export function isThemeConflict(error: unknown) {
+  return error instanceof ApiError && error.status === 409;
+}
+
+export function fetchThemePreferences(signal?: AbortSignal) {
+  return request<ThemePreferences>(`${API_BASE}/users/me/themes`, { signal });
+}
+
+export function saveThemePreferences(preferences: ThemePreferences, signal?: AbortSignal) {
+  return request<ThemePreferences>(`${API_BASE}/users/me/themes`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(preferences),
+    signal,
+  });
 }
 
 async function request<T = void>(path: string, options?: RequestInit): Promise<T> {
-  const method = options?.method || 'GET';
-  logRequest(method, path);
-
-  const res = await fetch(path, {
-    ...options,
-    credentials: 'include',
-  });
-
-  if (!res.ok) {
-    let errorMessage = `HTTP ${res.status} ${res.statusText}`;
-    try {
-      const text = await res.text();
-      if (text) {
-        try {
-          const errData = JSON.parse(text);
-          if (typeof errData?.detail === 'string') {
-            errorMessage = errData.detail;
-          } else if (Array.isArray(errData?.detail)) {
-            errorMessage = errData.detail
-              .map((d: any) => (d.msg ? `${d.loc ? d.loc.slice(1).join('.') + ': ' : ''}${d.msg}` : JSON.stringify(d)))
-              .join('; ');
-          } else if (typeof errData?.message === 'string') {
-            errorMessage = errData.message;
-          } else {
-            errorMessage = text;
-          }
-        } catch {
-          errorMessage = text;
-        }
+  const timeout = AbortSignal.timeout(15_000);
+  const external = options?.signal;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (external?.aborted) abort();
+  external?.addEventListener('abort', abort, { once: true });
+  timeout.addEventListener('abort', abort, { once: true });
+  try {
+    const response = await fetch(path, {
+      ...options,
+      credentials: 'include',
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    const json = response.headers.get('content-type')?.includes('json');
+    let data;
+    if (json && text) {
+      try { data = JSON.parse(text); }
+      catch {
+        if (response.ok) throw new Error('Сервер вернул некорректный JSON');
       }
-    } catch {
-      // fallback to default errorMessage
     }
-
-    logResponse(path, null, `${res.status}: ${errorMessage}`, res.status);
-    const err: any = new Error(errorMessage);
-    err.status = res.status;
-    throw err;
+    if (!response.ok) {
+      let message = response.status >= 500 ? 'Сервер пока недоступен' : `Ошибка запроса (${response.status})`;
+      if (typeof data?.detail === 'string') message = data.detail;
+      else if (Array.isArray(data?.detail)) message = data.detail.map((field: { msg?: string }) => field.msg).filter(Boolean).join(', ') || message;
+      else if (typeof data?.message === 'string') message = data.message;
+      throw new ApiError(response.status, message);
+    }
+    if (!text.trim()) return undefined as T;
+    if (!json) throw new Error('Сервер вернул ответ в неожиданном формате');
+    return data as T;
+  } catch (error) {
+    if (timeout.aborted) throw new Error('Сервер не ответил вовремя. Повторите попытку');
+    if (error instanceof TypeError && !controller.signal.aborted) {
+      throw new Error('Не удалось подключиться к серверу');
+    }
+    throw error;
+  } finally {
+    external?.removeEventListener('abort', abort);
+    timeout.removeEventListener('abort', abort);
   }
-
-  if (res.status === 204) {
-    logResponse(path, null);
-    return undefined as unknown as T;
-  }
-
-  const text = await res.text();
-  if (!text || !text.trim()) {
-    logResponse(path, null);
-    return undefined as unknown as T;
-  }
-
-  const data = JSON.parse(text);
-  logResponse(path, data);
-  return data as T;
 }
 
-export async function fetchTasksRange(dateFrom: string, dateTo: string): Promise<Task[]> {
-  const path = `${API_BASE}/tasks?date_from=${dateFrom}&date_to=${dateTo}`;
-  const tasks = await request<Task[]>(path);
-  console.log(`[API ←] ${path} received ${tasks.length} tasks`);
-  return tasks.map(task => ({
+function normalizeTask(task: Task): Task {
+  return {
     ...task,
+    due_date: normalizeDate(task.due_date) ?? null,
     description: task.description ?? null,
     link_to_taskmanager: task.link_to_taskmanager ?? null,
-    due_date: task.due_date ? task.due_date.slice(0, 10) : null,
-    closed_dttm: task.closed_dttm ? task.closed_dttm.slice(0, 19) : null,
-    created_at: task.created_at ? task.created_at.slice(0, 19) : null,
-  }));
+  };
 }
 
-export async function fetchNoDateTasks(): Promise<Task[]> {
-  const path = `${API_BASE}/tasks?no_date=true`;
-  const tasks = await request<Task[]>(path);
-  console.log(`[API ←] ${path} received ${tasks.length} tasks`);
-  return tasks.map(task => ({
-    ...task,
-    description: task.description ?? null,
-    link_to_taskmanager: task.link_to_taskmanager ?? null,
-    due_date: task.due_date ? task.due_date.slice(0, 10) : null,
-    closed_dttm: task.closed_dttm ? task.closed_dttm.slice(0, 19) : null,
-    created_at: task.created_at ? task.created_at.slice(0, 19) : null,
-  }));
+export async function fetchAllTasks(signal?: AbortSignal): Promise<Task[]> {
+  const tasks = await request<Task[]>(`${API_BASE}/tasks`, { signal });
+  return tasks.map(normalizeTask);
 }
 
 export async function createTask(task: CreateTaskDTO): Promise<Task> {
@@ -178,11 +164,9 @@ export async function duplicateTask(taskId: number): Promise<Task> {
   return request<Task>(`${API_BASE}/tasks/${taskId}/duplicate`, { method: 'POST' });
 }
 
-export async function fetchTaskComments(taskId: number): Promise<TaskComment[]> {
+export async function fetchTaskComments(taskId: number, signal?: AbortSignal): Promise<TaskComment[]> {
   const path = `${API_BASE}/tasks/${taskId}/comments`;
-  const comments = await request<TaskComment[]>(path);
-  console.log(`[API ←] ${path} received ${comments.length} comments`);
-  return comments;
+  return request<TaskComment[]>(path, { signal });
 }
 
 export async function addTaskComment(taskId: number, text: string): Promise<TaskComment> {
@@ -198,18 +182,12 @@ export async function deleteTaskComment(commentId: number): Promise<void> {
   await request<void>(`${API_BASE}/tasks/comment/delete/${commentId}`, { method: 'DELETE' });
 }
 
-export async function fetchAllTags(): Promise<TaskTag[]> {
-  const path = `${API_BASE}/task_tags`;
-  const tags = await request<TaskTag[]>(path);
-  console.log(`[API ←] ${path} received ${tags.length} tags`);
-  return tags;
+export async function fetchAllTags(signal?: AbortSignal): Promise<TaskTag[]> {
+  return request<TaskTag[]>(API_BASE + "/task_tags", { signal });
 }
 
-export async function fetchTaskTagsXTask(): Promise<TaskTagXTask[]> {
-  const path = `${API_BASE}/task_tags/tasks`;
-  const assignments = await request<TaskTagXTask[]>(path);
-  console.log(`[API ←] ${path} received ${assignments.length} assignments`);
-  return assignments;
+export async function fetchTaskTagsXTask(signal?: AbortSignal): Promise<TaskTagXTask[]> {
+  return request<TaskTagXTask[]>(API_BASE + "/task_tags/tasks", { signal });
 }
 
 export async function createTag(tagText: string, tagColor: string): Promise<TaskTag> {
@@ -247,11 +225,8 @@ export async function updateTag(tagId: number, tagText: string, tagColor: string
   });
 }
 
-export async function fetchAllPriorities(): Promise<TaskPriority[]> {
-  const path = `${API_BASE}/priority`;
-  const priorities = await request<TaskPriority[]>(path);
-  console.log(`[API ←] ${path} received ${priorities.length} priorities`);
-  return priorities;
+export async function fetchAllPriorities(signal?: AbortSignal): Promise<TaskPriority[]> {
+  return request<TaskPriority[]>(API_BASE + "/priority", { signal });
 }
 
 export async function createPriority(dto: CreatePriorityDTO): Promise<TaskPriority> {
@@ -278,21 +253,14 @@ export async function deletePriority(priorityId: number): Promise<void> {
 
 export async function fetchTaskById(taskId: number): Promise<Task> {
   const path = `${API_BASE}/tasks/${taskId}`;
-  const task = await request<Task>(path);
-  return {
-    ...task,
-    description: task.description ?? null,
-    link_to_taskmanager: task.link_to_taskmanager ?? null,
-    due_date: task.due_date ? task.due_date.slice(0, 10) : null,
-    closed_dttm: task.closed_dttm ? task.closed_dttm.slice(0, 19) : null,
-    created_at: task.created_at ? task.created_at.slice(0, 19) : null,
-  };
+  return normalizeTask(await request<Task>(path));
 }
 
-export async function executeTaskQuery(sql: string): Promise<SqlQueryResult> {
+export async function executeTaskQuery(sql: string, signal?: AbortSignal): Promise<SqlQueryResult> {
   const path = `${API_BASE}/tasks/query`;
   return request<SqlQueryResult>(path, {
     method: 'POST',
+    signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: sql }),
   });
@@ -314,8 +282,8 @@ export async function logoutUser(): Promise<void> {
   });
 }
 
-export async function fetchCurrentUser(): Promise<User> {
-  return request<User>(`${API_BASE}/auth/me`);
+export async function fetchCurrentUser(signal?: AbortSignal): Promise<User> {
+  return request<User>(`${API_BASE}/auth/me`, { signal });
 }
 
 export async function createInviteToken(expiresHours?: number): Promise<InviteToken> {
@@ -387,16 +355,3 @@ export async function importUserDataByAdmin(userId: number, data: any): Promise<
     body: JSON.stringify(data),
   });
 }
-
-export async function fetchBackendVersion(): Promise<string | null> {
-  try {
-    const res = await request<{ version?: string }>(`${API_BASE}/version`);
-    return res?.version || null;
-  } catch {
-    return null;
-  }
-}
-
-
-
-
