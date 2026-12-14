@@ -30,8 +30,10 @@ renderer.image = ({ href, title, text }) => {
 renderer.code = ({ text, lang }) => `<div class="code-block-wrapper">
   <div class="code-block-header"><span>${escapeHtml(lang?.trim() || 'Код')}</span><button type="button" class="copy-code-btn">Скопировать</button></div>
   <pre><code>${escapeHtml(text)}</code></pre></div>`;
-const table = renderer.table.bind(renderer);
-renderer.table = token => `<div class="markdown-table-wrapper">${table(token)}</div>`;
+const renderTable = renderer.table;
+renderer.table = function (token) {
+  return `<div class="markdown-table-wrapper">${renderTable.call(this, token)}</div>`;
+};
 const markdown = new Marked({ renderer, gfm: true, async: false });
 
 export function RenderedMarkdown({ text, className }: { text: string; className?: string }) {

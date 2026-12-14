@@ -337,6 +337,11 @@ export default function Workspace({ user, onSessionExpired, theme, onTheme }: {
             </div>}
         </main>
       </div>
+      <footer className="workspace-footer">
+        <a href="https://github.com/bitoche/taskosaurus_webui/issues" target="_blank" rel="noopener noreferrer">
+          Сообщить об ошибке интерфейса
+        </a>
+      </footer>
       {editor && <TaskModal key={editor.key} task={editor.task} defaultDate={editor.date}
         onSave={saveTask} onClose={() => setEditor(null)}
         onDuplicate={task => data.mutate(async () => {

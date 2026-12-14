@@ -140,7 +140,7 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
 .primary-btn:hover { background: var(--accent-hover); transform: translateY(-2px); }
 .primary-btn:active, .control-btn:active, .icon-btn:active { transform: scale(.97); }
 
-.workspace { min-height: 100dvh; }
+.workspace { display: flex; flex-direction: column; min-height: 100dvh; }
 .workspace-bar {
   position: relative;
   z-index: 3;
@@ -190,7 +190,8 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
   font-weight: 600;
 }
 .account-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.workspace-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: calc(100dvh - 65px); }
+.workspace-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); flex: 1; }
+.workspace-footer { padding: 12px clamp(12px, 3.2vw, 56px); border-top: 1px solid var(--border-color); font-size: 13px; text-align: end; }
 .workspace-sidebar { padding: 24px 16px; background: var(--surface); border-right: 1px solid var(--border-color); }
 .workspace-nav { display: grid; gap: 4px; }
 .workspace-nav button {
