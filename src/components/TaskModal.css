@@ -37,7 +37,7 @@
 .task-editor-fields, .task-editor-comments { min-width: 0; padding: 20px; }
 .task-editor-fields > :is(.editor-field-pair, .editor-tags, .markdown-editor, .editor-more) { margin-top: 16px; }
 .editor-label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
-.task-editor-fields input:not([type="color"]), .task-editor-fields select, .markdown-textarea {
+.task-editor-fields input:not([type="color"]), .task-editor-fields select {
   width: 100%;
   min-width: 0;
   min-height: 44px;

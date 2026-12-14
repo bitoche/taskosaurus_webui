@@ -1,6 +1,6 @@
 {
   "name": "calendar-frontend",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -8,6 +8,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@tanstack/react-table": "^8.21.3",
     "lucide-react": "^1.17.0",
     "marked": "^18.0.6",

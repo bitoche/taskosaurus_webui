@@ -1,8 +1,7 @@
 .markdown-editor { min-width: 0; }
 .markdown-toolbar {
   display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--border-input);
@@ -10,16 +9,39 @@
   border-radius: 8px 8px 0 0;
   background: var(--surface-soft);
 }
-.markdown-buttons { display: flex; flex-wrap: wrap; gap: 2px; }
-.markdown-buttons .icon-btn { width: 30px; min-height: 32px; }
-.markdown-buttons svg, .preview-toggle svg { width: 16px; height: 16px; }
-.preview-toggle { min-height: 32px; padding-inline: 8px; margin-left: auto; font-size: 12px; }
-.task-editor-form .markdown-textarea, .markdown-editor .markdown-preview {
-  display: block;
+.markdown-buttons, .markdown-modes { display: flex; }
+.markdown-buttons { min-width: 0; }
+.markdown-buttons .icon-btn { width: 30px; min-width: 24px; min-height: 32px; flex: 0 1 auto; }
+.markdown-modes { flex: none; margin-inline-start: auto; }
+.markdown-buttons + .markdown-modes { padding-inline-start: 4px; border-inline-start: 1px solid var(--border-input); }
+.markdown-modes .icon-btn { width: 30px; min-height: 32px; }
+.markdown-toolbar svg { width: 16px; height: 16px; }
+.markdown-input, .markdown-editor .markdown-preview {
   min-height: 88px;
   border-radius: 0 0 8px 8px;
 }
-.markdown-textarea { resize: vertical; }
+.markdown-input { min-width: 0; border: 1px solid var(--border-input); background: var(--surface); }
+.markdown-input:not([hidden]) { display: flex; flex-direction: column; }
+.markdown-input:focus-within { border-color: var(--accent-color); }
+.markdown-input .cm-editor { flex: 1; min-width: 0; color: var(--text-primary); }
+.markdown-input .cm-editor.cm-focused { outline: none; }
+.markdown-input .cm-scroller { flex: 1; font: inherit; line-height: 1.5; }
+.markdown-input-source .cm-scroller { font-family: var(--font-numbers); }
+.markdown-input .cm-content { padding: 8px 0; caret-color: var(--text-primary); }
+.markdown-input .cm-line { padding-inline: 12px; }
+.markdown-input .cm-placeholder { color: var(--text-hint); }
+.markdown-modes [aria-pressed="true"] { background: var(--surface-hover); color: var(--accent-color); }
+.md-live-heading { font-weight: 650; }
+.md-live-h1 { font-size: 1.5em; }
+.md-live-h2 { font-size: 1.3em; }
+.md-live-h3 { font-size: 1.15em; }
+.md-live-code, .md-live-code-line { font-family: var(--font-numbers); background: var(--surface-soft); }
+.md-live-code { border-radius: 4px; padding-inline: 2px; }
+.md-live-link { color: var(--accent-color); text-decoration: underline; text-underline-offset: .2em; }
+.md-live-quote { border-inline-start: 2px solid var(--border-input); color: var(--text-secondary); }
+.md-live-bullet { color: var(--text-secondary); }
+.md-live-table { min-width: 0; padding: 6px 12px; cursor: pointer; }
+.md-live-table:focus-visible { outline-offset: -2px; }
 .markdown-preview { min-width: 0; padding: 8px 12px; border: 1px solid var(--border-input); background: var(--surface); overflow-wrap: anywhere; }
 .markdown-preview > div > * + * { margin-top: 8px; }
 .markdown-preview :is(ul, ol) { padding-inline-start: 24px; }

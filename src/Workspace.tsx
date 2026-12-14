@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, CalendarDays, Database, Inbox, List, Loader2, LogOut, Plus, RefreshCw, Settings2, Users, X } from 'lucide-react';
 import {
   assignTagToTask, createPriority, createTag, createTask, deletePriority, deleteTagGlobally,
@@ -14,7 +14,6 @@ import { ColorChoice, priorityLabel, tagLabel } from './components/Classificatio
 import { calendarDate, calendarMonth, taskDay } from './utils/calendar';
 import { formatLocalDate } from './utils/taskDate';
 import { MonthNavigator, Planner } from './components/Planner';
-import TaskModal from './components/TaskModal';
 import TaskList from './components/TaskList';
 import SqlQueryModal from './components/SqlQueryModal';
 import CatalogSettings from './components/CatalogSettings';
@@ -22,6 +21,8 @@ import AdminUsersModal from './components/AdminUsersModal';
 import DataBackupModal from './components/DataBackupModal';
 import ThemeSettings from './components/ThemeSettings';
 import ThemePicker from './components/ThemePicker';
+
+const TaskModal = lazy(() => import('./components/TaskModal'));
 
 type View = 'calendar' | 'tasks' | 'inbox' | 'settings';
 type Notice = { id: number; type: 'error' | 'info' | 'warning'; text: string };
@@ -342,20 +343,22 @@ export default function Workspace({ user, onSessionExpired, theme, onTheme }: {
           Сообщить об ошибке интерфейса
         </a>
       </footer>
-      {editor && <TaskModal key={editor.key} task={editor.task} defaultDate={editor.date}
-        onSave={saveTask} onClose={() => setEditor(null)}
-        onDuplicate={task => data.mutate(async () => {
-          const copy = await duplicateTask(task.task_id);
-          data.upsertTask(copy);
-          data.setAssignments(items => [...items, ...items.filter(item => item.task_id === task.task_id).map(item => ({ ...item, task_id: copy.task_id }))]);
-          openTask(copy);
-        }, task.task_id)}
-        onDelete={async () => { if (editor.task) await removeTask(editor.task); }}
-        allTags={data.tags} taskTags={editor.task ? tagsByTask.get(editor.task.task_id) ?? [] : []}
-        tagsBusy={editor.task ? data.pending.has(editor.task.task_id) : false}
-        onAssignTag={async tagId => { if (editor.task) await changeTag(editor.task.task_id, tagId, true); }}
-        onRemoveTag={async tagId => { if (editor.task) await changeTag(editor.task.task_id, tagId, false); }}
-        onCreateTag={addTag} allPriorities={data.priorities} />}
+      {editor && <Suspense fallback={<div className="toast-container" role="status"><div className="toast">Открываем задачу…</div></div>}>
+        <TaskModal key={editor.key} task={editor.task} defaultDate={editor.date}
+          onSave={saveTask} onClose={() => setEditor(null)}
+          onDuplicate={task => data.mutate(async () => {
+            const copy = await duplicateTask(task.task_id);
+            data.upsertTask(copy);
+            data.setAssignments(items => [...items, ...items.filter(item => item.task_id === task.task_id).map(item => ({ ...item, task_id: copy.task_id }))]);
+            openTask(copy);
+          }, task.task_id)}
+          onDelete={async () => { if (editor.task) await removeTask(editor.task); }}
+          allTags={data.tags} taskTags={editor.task ? tagsByTask.get(editor.task.task_id) ?? [] : []}
+          tagsBusy={editor.task ? data.pending.has(editor.task.task_id) : false}
+          onAssignTag={async tagId => { if (editor.task) await changeTag(editor.task.task_id, tagId, true); }}
+          onRemoveTag={async tagId => { if (editor.task) await changeTag(editor.task.task_id, tagId, false); }}
+          onCreateTag={addTag} allPriorities={data.priorities} />
+      </Suspense>}
       {tool === 'sql' && <SqlQueryModal isOpen onClose={() => setTool(null)} user={user}
         onSelectTask={async id => {
           try {
