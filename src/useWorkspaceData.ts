@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchAllPriorities, fetchAllTags, fetchAllTasks, fetchTaskTagsXTask, isSessionExpired } from './api';
-import { Task, TaskPriority, TaskTag, TaskTagXTask } from './types';
+import { fetchAllPriorities, fetchAllTags, fetchAllTasks, fetchRepeatSeries, fetchTaskTagsXTask, fetchTemplates, isSessionExpired } from './api';
+import { REPEATS_ENABLED, RepeatSeries, Task, TaskPriority, TaskTag, TaskTagXTask, TaskTemplate } from './types';
 
 export function useWorkspaceData(onSessionExpired: () => void) {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [series, setSeries] = useState<RepeatSeries[]>([]);
+  const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [tags, setTags] = useState<TaskTag[]>([]);
   const [assignments, setAssignments] = useState<TaskTagXTask[]>([]);
   const [priorities, setPriorities] = useState<TaskPriority[]>([]);
@@ -30,13 +32,16 @@ export function useWorkspaceData(onSessionExpired: () => void) {
     const startedAt = revision.current;
     setRefreshing(true);
     try {
-      const [nextTasks, nextTags, nextAssignments, nextPriorities] = await Promise.allSettled([
+      const [nextTasks, nextTags, nextAssignments, nextPriorities, nextSeries, nextTemplates] = await Promise.allSettled([
         fetchAllTasks(signal), fetchAllTags(signal), fetchTaskTagsXTask(signal), fetchAllPriorities(signal),
+        REPEATS_ENABLED ? fetchRepeatSeries(signal) : Promise.resolve([]), fetchTemplates(signal),
       ]);
       if (signal.aborted || startedAt !== revision.current) return;
-      const failed = [nextTasks, nextTags, nextAssignments, nextPriorities].find(result => result.status === 'rejected' && isSessionExpired(result.reason));
+      const failed = [nextTasks, nextTags, nextAssignments, nextPriorities, nextSeries, nextTemplates].find(result => result.status === 'rejected' && isSessionExpired(result.reason));
       if (failed) { onSessionExpired(); return; }
       if (nextTasks.status === 'fulfilled') setTasks(nextTasks.value);
+      if (nextSeries.status === 'fulfilled') setSeries(nextSeries.value);
+      if (nextTemplates.status === 'fulfilled') setTemplates(nextTemplates.value);
       if (nextTags.status === 'fulfilled' && nextAssignments.status === 'fulfilled') {
         setTags(nextTags.value);
         setAssignments(nextAssignments.value);
@@ -46,6 +51,8 @@ export function useWorkspaceData(onSessionExpired: () => void) {
         nextTasks.status === 'rejected' ? 'задачи' : '',
         nextTags.status === 'rejected' || nextAssignments.status === 'rejected' ? 'теги' : '',
         nextPriorities.status === 'rejected' ? 'приоритеты' : '',
+        nextSeries.status === 'rejected' ? 'повторения' : '',
+        nextTemplates.status === 'rejected' ? 'шаблоны' : '',
       ].filter(Boolean);
       setLoadError(problems.length ? `Не удалось обновить ${problems.join(', ')}` : '');
     } finally {
@@ -100,7 +107,7 @@ export function useWorkspaceData(onSessionExpired: () => void) {
   }
 
   return {
-    tasks, tags, assignments, priorities, loading, refreshing, loadError, pending,
+    tasks, series, templates, setTemplates, tags, assignments, priorities, loading, refreshing, loadError, pending,
     setTasks, setTags, setAssignments, setPriorities, upsertTask, refresh, mutate,
   };
 }

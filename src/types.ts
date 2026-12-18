@@ -1,4 +1,27 @@
-export interface Task {
+export type RepeatInterval = 'daily' | 'weekly' | 'monthly';
+export const REPEATS_ENABLED = false;
+
+export interface TaskTemplateFields {
+  title: string;
+  description?: string | null;
+  link_to_taskmanager?: string | null;
+  task_priority_id?: number | null;
+  tag_ids: number[];
+}
+
+export interface TaskTemplate extends TaskTemplateFields {
+  template_id: number;
+}
+
+interface TaskPlanning {
+  is_pinned?: boolean;
+  repeat_interval?: RepeatInterval | null;
+}
+
+export interface Task extends TaskPlanning {
+  repeat_series_id?: string | null;
+  repeat_occurrence_date?: string | null;
+  is_ghost?: boolean;
   task_id: number;
   title: string;
   description?: string | null;
@@ -10,7 +33,21 @@ export interface Task {
   task_priority_id?: number | null;
 }
 
-export interface CreateTaskDTO {
+export interface RepeatSeries {
+  series_id: string;
+  anchor_date: string;
+  anchor_day: number;
+  repeat_interval: RepeatInterval;
+  title: string;
+  description?: string | null;
+  link_to_taskmanager?: string | null;
+  task_priority_id?: number | null;
+  tag_ids: number[];
+  skipped_dates: string[];
+}
+
+export interface CreateTaskDTO extends TaskPlanning {
+  add_tag_ids?: number[];
   title: string;
   description?: string | null;
   link_to_taskmanager?: string | null;
@@ -20,7 +57,9 @@ export interface CreateTaskDTO {
   task_priority_id?: number | null;
 }
 
-export interface UpdateTaskDTO {
+export interface UpdateTaskDTO extends TaskPlanning {
+  add_tag_ids?: number[];
+  remove_tag_ids?: number[];
   task_id: number;
   title?: string | null;
   description?: string | null;
@@ -113,6 +152,7 @@ export interface UserAdmin extends User {
 
 export interface ImportSummary {
   tasks_imported: number;
+  templates_imported?: number;
   priorities_imported: number;
   tags_imported: number;
   comments_imported: number;

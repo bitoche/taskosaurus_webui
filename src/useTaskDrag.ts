@@ -1,7 +1,7 @@
 import { DragEvent, useRef, useState } from 'react';
 import { Task } from './types';
 
-export function useTaskDrag(move: (id: number, date: string) => boolean) {
+export function useTaskDrag(move: (task: Task, date: string) => boolean) {
   const [task, setTask] = useState<Task | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const dragged = useRef<Task | null>(null);
@@ -45,7 +45,7 @@ export function useTaskDrag(move: (id: number, date: string) => boolean) {
           if (!item || !accepts(item)) return;
           event.preventDefault();
           end();
-          if (move(item.task_id, date)) afterMove?.();
+          if (move(item, date)) afterMove?.();
         },
       },
     };

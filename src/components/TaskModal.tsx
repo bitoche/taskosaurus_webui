@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Copy, Plus, Send, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Link2, Pin, Plus, Send, Trash2, X } from 'lucide-react';
 import { addTaskComment, deleteTaskComment, fetchTaskComments } from '../api';
-import { CreateTaskDTO, Task, TaskComment, TaskPriority, TaskTag } from '../types';
+import { CreateTaskDTO, REPEATS_ENABLED, RepeatInterval, Task, TaskComment, TaskPriority, TaskTag, TaskTemplateFields } from '../types';
 import { formatLocalDateTimeInput, parseAsLocalDate } from '../utils/taskDate';
 import { MarkdownEditor, RenderedMarkdown } from './MarkdownEditor';
 import ModalFrame from './ModalFrame';
@@ -11,34 +11,40 @@ import './TaskModal.css';
 interface Props {
   task?: Task;
   defaultDate?: string;
-  onSave: (task: CreateTaskDTO, tags: number[], again: boolean) => Promise<void>;
+  draft?: TaskTemplateFields;
+  templateMode?: boolean;
+  onSave: (task: CreateTaskDTO, removedTags: number[], again: boolean) => Promise<void>;
   onDuplicate: (task: Task) => Promise<void>;
   onDelete: () => Promise<void>;
   onClose: () => void;
+  pinned: boolean;
+  onPin: () => void;
   allTags: TaskTag[];
   taskTags: TaskTag[];
   tagsBusy: boolean;
-  onAssignTag: (id: number) => Promise<void>;
-  onRemoveTag: (id: number) => Promise<void>;
   onCreateTag: (text: string, color: string) => Promise<TaskTag>;
   allPriorities: TaskPriority[];
 }
 
 export default function TaskModal({
-  task, defaultDate, onSave, onDuplicate, onDelete, onClose, allTags, taskTags,
-  tagsBusy, onAssignTag, onRemoveTag, onCreateTag, allPriorities,
+  task, defaultDate, draft, templateMode, onSave, onDuplicate, onDelete, onClose, pinned, onPin, allTags, taskTags,
+  tagsBusy, onCreateTag, allPriorities,
 }: Props) {
   const taskId = task?.task_id;
+  const initial = task ?? draft;
   const initialDue = task?.due_date ?? defaultDate ?? '';
   const initialClosed = formatLocalDateTimeInput(task?.closed_dttm);
-  const [title, setTitle] = useState(task?.title ?? '');
-  const [description, setDescription] = useState(task?.description ?? '');
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
   const [due, setDue] = useState(initialDue);
-  const [link, setLink] = useState(task?.link_to_taskmanager ?? '');
+  const [link, setLink] = useState(initial?.link_to_taskmanager ?? '');
   const [closed, setClosed] = useState(initialClosed);
-  const [priority, setPriority] = useState(task?.task_priority_id ?? null);
-  const [more, setMore] = useState(Boolean(initialClosed));
-  const [localTags, setLocalTags] = useState<TaskTag[]>([]);
+  const [priority, setPriority] = useState(initial?.task_priority_id ?? null);
+  const [more, setMore] = useState(Boolean(initialClosed || initial?.link_to_taskmanager));
+  const [initialTags] = useState(taskTags);
+  const [localTags, setLocalTags] = useState(taskTags);
+  const [repeat, setRepeat] = useState<RepeatInterval | ''>(task?.repeat_interval ?? '');
+  const [linkCopied, setLinkCopied] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
   const [tagName, setTagName] = useState('');
   const [tagColor, setTagColor] = useState('#146557');
@@ -68,10 +74,13 @@ export default function TaskModal({
     return () => controller.abort();
   }, [taskId]);
 
-  const changed = title !== (task?.title ?? '') || description !== (task?.description ?? '')
-    || due !== initialDue || closed !== initialClosed || link !== (task?.link_to_taskmanager ?? '')
-    || priority !== (task?.task_priority_id ?? null) || localTags.length > 0 || Boolean(comment.trim());
-  const selectedTags = task ? taskTags : localTags;
+  const addedTags = localTags.filter(tag => !initialTags.some(item => item.task_tag_id === tag.task_tag_id));
+  const removedTags = initialTags.filter(tag => !localTags.some(item => item.task_tag_id === tag.task_tag_id));
+  const changed = title !== (initial?.title ?? '') || description !== (initial?.description ?? '')
+    || due !== initialDue || closed !== initialClosed || link !== (initial?.link_to_taskmanager ?? '')
+    || priority !== (initial?.task_priority_id ?? null) || addedTags.length > 0 || removedTags.length > 0
+    || (REPEATS_ENABLED && repeat !== (task?.repeat_interval ?? '')) || Boolean(comment.trim());
+  const selectedTags = localTags;
   const availableTags = allTags.filter(tag => !selectedTags.some(item => item.task_tag_id === tag.task_tag_id));
 
   function close() {
@@ -92,12 +101,15 @@ export default function TaskModal({
   function save(again = false, complete = false) {
     if (!title.trim()) { setError('Введите название задачи'); titleRef.current?.focus(); return; }
     if (titleRef.current?.form?.reportValidity() === false) return;
+    if (REPEATS_ENABLED && repeat && !due && repeat !== task?.repeat_interval) { setError('Укажите срок для повторяющейся задачи'); return; }
     if (comment.trim() && !window.confirm('Сохранить задачу без отправки черновика комментария?')) return;
     void runAction(async () => {
       const values: CreateTaskDTO = {
         title: title.trim(), description: description.trim() || null, due_date: due || null,
         link_to_taskmanager: link.trim() || null, task_priority_id: priority,
+        add_tag_ids: (task ? addedTags : selectedTags).map(tag => tag.task_tag_id),
       };
+      if (REPEATS_ENABLED && !templateMode && repeat !== (task?.repeat_interval ?? '')) values.repeat_interval = repeat || null;
       if (complete) {
         values.task_status = 2;
         values.closed_dttm = new Date().toISOString();
@@ -105,29 +117,19 @@ export default function TaskModal({
         values.task_status = closed ? 2 : 1;
         values.closed_dttm = closed ? new Date(closed).toISOString() : null;
       }
-      await onSave(values, localTags.map(tag => tag.task_tag_id), again);
+      await onSave(values, removedTags.map(tag => tag.task_tag_id), again);
     });
   }
 
-  async function attach(tag: TaskTag) {
+  function attach(tag: TaskTag) {
     setError('');
-    try {
-      if (task) await onAssignTag(tag.task_tag_id);
-      else setLocalTags(items => items.some(item => item.task_tag_id === tag.task_tag_id) ? items : [...items, tag]);
-      setTagsOpen(false);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Не удалось добавить тег');
-    }
+    setLocalTags(items => items.some(item => item.task_tag_id === tag.task_tag_id) ? items : [...items, tag]);
+    setTagsOpen(false);
   }
 
-  async function detach(tagId: number) {
+  function detach(tagId: number) {
     setError('');
-    try {
-      if (task) await onRemoveTag(tagId);
-      else setLocalTags(items => items.filter(item => item.task_tag_id !== tagId));
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Не удалось снять тег');
-    }
+    setLocalTags(items => items.filter(item => item.task_tag_id !== tagId));
   }
 
   async function addTag() {
@@ -135,7 +137,7 @@ export default function TaskModal({
     tagSending.current = true;
     setCreatingTag(true);
     try {
-      await attach(await onCreateTag(tagName.trim(), tagColor));
+      attach(await onCreateTag(tagName.trim(), tagColor));
       setTagName('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Не удалось создать тег');
@@ -169,6 +171,18 @@ export default function TaskModal({
     }
   }
 
+  async function copyTaskLink() {
+    if (!task) return;
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set('task', String(task.task_id));
+    try {
+      await navigator.clipboard.writeText(url.href);
+      setLinkCopied(true);
+    } catch {
+      setError('Не удалось скопировать ссылку. Её можно взять из адресной строки.');
+    }
+  }
+
   return (
     <ModalFrame className="task-modal-overlay" labelId="task-modal-heading" onClose={() => {
       if (tagsOpen) setTagsOpen(false);
@@ -177,7 +191,7 @@ export default function TaskModal({
       <div className="task-modal-container">
         <header className="task-modal-header">
           <div>
-            <h2 id="task-modal-heading">{task ? 'Редактор задачи' : 'Новая задача'}</h2>
+            <h2 id="task-modal-heading">{templateMode ? draft ? 'Редактор шаблона' : 'Новый шаблон' : task ? 'Редактор задачи' : 'Новая задача'}</h2>
             {task && <span className="task-editor-id">#{task.task_id}</span>}
           </div>
           <button type="button" className="icon-btn" onClick={close} disabled={busy} aria-label="Закрыть редактор"><X /></button>
@@ -188,16 +202,27 @@ export default function TaskModal({
               <label className="editor-label" htmlFor="task-title">Название</label>
               <input ref={titleRef} id="task-title" value={title} onChange={event => setTitle(event.target.value)} required maxLength={255} autoFocus />
               <div className="editor-field-pair">
-                <div>
+                {!templateMode && <div>
                   <label className="editor-label" htmlFor="task-due">Срок</label>
                   <input id="task-due" type="date" value={due} onChange={event => setDue(event.target.value)} />
-                </div>
+                </div>}
                 <div>
                   <span className="editor-label">Приоритет</span>
                   <ColorChoice label="Приоритет" empty="Без приоритета" items={allPriorities.map(priorityLabel)}
                     value={priority} onChange={setPriority} />
                 </div>
               </div>
+              {REPEATS_ENABLED && !templateMode && <div className="editor-field-pair">
+                <div>
+                  <label className="editor-label" htmlFor="task-repeat">Повторение{task?.repeat_series_id ? ' всей серии' : ''}</label>
+                  <select id="task-repeat" value={repeat} onChange={event => setRepeat(event.target.value as typeof repeat)}>
+                    <option value="">Без повтора</option>
+                    <option value="daily">Каждый день</option>
+                    <option value="weekly">Каждую неделю</option>
+                    <option value="monthly">Каждый месяц</option>
+                  </select>
+                </div>
+              </div>}
               <div className="editor-tags">
                 <span className="editor-label">Теги</span>
                 <div className="editor-tag-row">
@@ -229,17 +254,17 @@ export default function TaskModal({
               <MarkdownEditor label="Описание" value={description} onChange={setDescription}
                 placeholder="Описание задачи" rows={5} maxLength={10_000} defaultPreview={Boolean(description)} />
               <button type="button" className="editor-more" aria-expanded={more} onClick={() => setMore(value => !value)}>
-                <ChevronDown />Ссылка и дата выполнения
+                <ChevronDown />{templateMode ? 'Ссылка' : 'Ссылка и дата выполнения'}
               </button>
               {more && <div className="editor-field-pair">
                 <div>
                   <label className="editor-label editor-redmine-label" htmlFor="task-link"><img src="/redmine.ico" alt="" />Ссылка на Redmine</label>
                   <input id="task-link" type="text" inputMode="url" value={link} maxLength={500} onChange={event => setLink(event.target.value)} />
                 </div>
-                <div>
+                {!templateMode && <div>
                   <label className="editor-label" htmlFor="task-closed">Выполнено</label>
                   <input id="task-closed" type="datetime-local" value={closed} onChange={event => setClosed(event.target.value)} />
-                </div>
+                </div>}
               </div>}
             </div>
             {task && <section className="task-editor-comments" aria-labelledby="task-comments-heading">
@@ -265,6 +290,12 @@ export default function TaskModal({
           <footer className="task-editor-footer">
             <div className="editor-extra-actions">
               {task && <>
+                <button type="button" className="icon-btn planner-pin" disabled={busy || tagsBusy}
+                  title={pinned ? 'Открепить задачу' : 'Закрепить задачу'} aria-label={pinned ? 'Открепить задачу' : 'Закрепить задачу'}
+                  aria-pressed={pinned} onClick={onPin}><Pin /></button>
+                <button type="button" className="icon-btn" title="Скопировать ссылку" aria-label="Скопировать ссылку"
+                  onClick={() => void copyTaskLink()}>{linkCopied ? <Check /> : <Link2 />}</button>
+                <span className="sr-only" role="status">{linkCopied ? 'Ссылка скопирована' : ''}</span>
                 <button type="button" className="icon-btn" disabled={busy || tagsBusy || commentBusy} title="Дублировать задачу" aria-label="Дублировать задачу"
                   onClick={() => { if (!changed || window.confirm('Дублировать сохранённую версию задачи?')) void runAction(() => onDuplicate(task)); }}><Copy /></button>
                 <button type="button" className="icon-btn editor-delete" disabled={busy || tagsBusy || commentBusy} title="Удалить задачу" aria-label="Удалить задачу" onClick={() => void runAction(onDelete)}><Trash2 /></button>
@@ -274,8 +305,8 @@ export default function TaskModal({
               <button type="button" className="control-btn" onClick={close} disabled={busy}>Отмена</button>
               {task && task.task_status !== 2 && <button type="button" className="control-btn" onClick={() => save(false, true)}
                 disabled={busy || tagsBusy || commentBusy}><Check />Выполнить</button>}
-              {!task && <button type="button" className="control-btn" onClick={() => save(true)} disabled={busy}>Создать ещё</button>}
-              <button type="submit" className="primary-btn" disabled={busy || tagsBusy || creatingTag || commentBusy}>{task ? 'Сохранить' : 'Создать задачу'}</button>
+              {!task && !templateMode && <button type="button" className="control-btn" onClick={() => save(true)} disabled={busy}>Создать ещё</button>}
+              <button type="submit" className="primary-btn" disabled={busy || tagsBusy || creatingTag || commentBusy}>{templateMode ? 'Сохранить шаблон' : task ? 'Сохранить' : 'Создать задачу'}</button>
             </div>
           </footer>
         </form>

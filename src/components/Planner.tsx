@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Inbox, Plus } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Inbox, Pin, Plus } from 'lucide-react';
 import { Task, TaskPriority, TaskTag } from '../types';
 import { calendarDate, calendarMonth, fullDay, shortDay, stepDate, taskDay, weekLabel, weekStart } from '../utils/calendar';
 import { formatLocalDate, getCompletionDiff } from '../utils/taskDate';
@@ -8,6 +8,7 @@ import type { useTaskDrag } from '../useTaskDrag';
 import { useCalendarSpotlight } from '../useCalendarSpotlight';
 import { ColorLabel, priorityLabel, tagLabel } from './Classification';
 import RedmineLink from './RedmineLink';
+import { ListPager, PageSize, PageSizeSelect, useListPage } from './ListPagination';
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
@@ -59,6 +60,10 @@ interface PlannerProps {
   date: string;
   today: string;
   tasks: Task[];
+  allTasks: Task[];
+  inboxPageSize: PageSize;
+  onInboxPageSize: (size: PageSize) => void;
+  filterKey: string;
   tags: Map<number, TaskTag[]>;
   priorities: TaskPriority[];
   pending: ReadonlySet<number>;
@@ -66,13 +71,15 @@ interface PlannerProps {
   onCreate: (date: string) => void;
   onEdit: (task: Task) => void;
   onToggle: (task: Task) => void;
+  onPin: (task: Task) => void;
   drag: TaskDrag;
   highlight: Task | null;
   inboxOnly?: boolean;
 }
 
 export function Planner({
-  date, today, tasks, tags, priorities, pending, onSelect, onCreate, onEdit, onToggle, drag, highlight, inboxOnly,
+  date, today, tasks, allTasks, inboxPageSize, onInboxPageSize, filterKey,
+  tags, priorities, pending, onSelect, onCreate, onEdit, onToggle, onPin, drag, highlight, inboxOnly,
 }: PlannerProps) {
   const start = weekStart(date);
   const weekFrame = useCalendarSpotlight(start, !inboxOnly);
@@ -83,16 +90,6 @@ export function Planner({
   const inboxContent = useId();
   const highlightedCard = useRef<HTMLLIElement>(null);
   const priorityMap = useMemo(() => new Map(priorities.map(priority => [priority.priority_id, priority])), [priorities]);
-
-  useEffect(() => {
-    if (!highlight) return;
-    const card = highlightedCard.current;
-    card?.querySelector<HTMLButtonElement>('.planner-task-title')?.focus({ preventScroll: true });
-    card?.scrollIntoView({
-      block: 'nearest',
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-  }, [highlight]);
 
   useEffect(() => {
     if (inboxOnly) return;
@@ -121,13 +118,35 @@ export function Planner({
     return byDay;
   }, [tasks, today, priorityMap]);
 
-  const weekTasks = days.flatMap(day => groups.get(day) ?? []);
+  const weekTasks = allTasks.filter(task => task.due_date && task.due_date >= start && task.due_date <= end);
   const done = weekTasks.filter(task => task.task_status === 2).length;
   const inbox = groups.get('') ?? [];
+  const openTasks = inbox.filter(task => task.task_status !== 2);
+  const closedTasks = inbox.filter(task => task.task_status === 2);
+  const highlightedOpen = openTasks.findIndex(task => task.task_id === highlight?.task_id);
+  const highlightedClosed = closedTasks.findIndex(task => task.task_id === highlight?.task_id);
+  const openPage = useListPage(openTasks.length, inboxPageSize, filterKey, highlightedOpen);
+  const closedPage = useListPage(closedTasks.length, inboxPageSize, filterKey, highlightedClosed);
+  const [closedOpen, setClosedOpen] = useState(false);
+  const pinned = allTasks.filter(task => task.is_pinned);
 
-  function renderTask(task: Task) {
+  useEffect(() => {
+    if (highlightedClosed >= 0) setClosedOpen(true);
+  }, [highlightedClosed]);
+
+  useEffect(() => {
+    if (!highlight) return;
+    const card = highlightedCard.current;
+    card?.querySelector<HTMLButtonElement>('.planner-task-title')?.focus({ preventScroll: true });
+    card?.scrollIntoView({
+      block: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }, [highlight, openPage.index, closedPage.index, closedOpen]);
+
+  function renderTask(task: Task, inPinnedPanel = false) {
     const completed = task.task_status === 2;
-    const overdue = !completed && task.due_date && task.due_date < today;
+    const overdue = !completed && !task.is_ghost && task.due_date && task.due_date < today;
     const diff = completed ? getCompletionDiff(task.due_date, task.closed_dttm) : null;
     const priority = priorityMap.get(task.task_priority_id ?? 0);
     const taskTags = tags.get(task.task_id) ?? [];
@@ -135,11 +154,11 @@ export function Planner({
     const meta = overdue ? `Срок · ${shortDay.format(calendarDate(task.due_date!))}`
       : diff?.overdueClosed ? `Просрочка · ${diff.overdueClosed} дн.`
       : diff?.earlyClosed ? `Досрочно · ${diff.earlyClosed} дн.` : null;
-    const isHighlighted = highlight?.task_id === task.task_id;
+    const isHighlighted = !inPinnedPanel && highlight?.task_id === task.task_id;
 
     return (
       <li ref={isHighlighted ? highlightedCard : undefined}
-        className={`planner-task${completed ? ' is-done' : ''}${drag.task?.task_id === task.task_id ? ' is-dragging' : ''}${isHighlighted ? ' is-highlighted' : ''}`}
+        className={`planner-task${completed ? ' is-done' : ''}${task.is_ghost ? ' is-ghost' : ''}${drag.task?.task_id === task.task_id ? ' is-dragging' : ''}${isHighlighted ? ' is-highlighted' : ''}`}
         key={task.task_id} draggable={!busy && !completed}
         onDragStart={event => { if (!busy && !completed) drag.start(event, task); }}
         onDragEnd={drag.end}>
@@ -151,14 +170,18 @@ export function Planner({
         <div className="planner-task-body">
           <button type="button" className="planner-task-title" disabled={busy} onClick={() => onEdit(task)}>
             <span>{task.title}</span>
+            {task.is_ghost && <small>Повторение</small>}
             {meta && <small className={overdue || diff?.overdueClosed ? 'task-overdue' : undefined}>{meta}</small>}
           </button>
           <div className="planner-labels">
             {priority && <ColorLabel {...priorityLabel(priority)} />}
             {taskTags.map(tag => <ColorLabel key={tag.task_tag_id} {...tagLabel(tag)} />)}
           </div>
-          <RedmineLink value={task.link_to_taskmanager} />
+          {!task.is_ghost && <RedmineLink value={task.link_to_taskmanager} />}
         </div>
+        <button type="button" className="icon-btn planner-pin" disabled={busy}
+          aria-label={`${task.is_pinned ? 'Открепить' : 'Закрепить'}: ${task.title}`}
+          aria-pressed={Boolean(task.is_pinned)} onClick={() => onPin(task)}><Pin /></button>
       </li>
     );
   }
@@ -176,9 +199,18 @@ export function Planner({
         <button type="button" className="icon-btn" onClick={() => onCreate('')} aria-label="Добавить задачу без срока"><Plus /></button>
       </div>
       <div id={inboxContent} hidden={!inboxOnly && !inboxOpen}>
-        {inbox.length > 0
-          ? <ul className="planner-task-list inbox-task-list">{inbox.map(renderTask)}</ul>
-          : <p className="inbox-empty">Задач без срока нет</p>}
+        {inboxOnly && <div className="inbox-page-size"><PageSizeSelect label="Задач на странице" value={inboxPageSize} onChange={onInboxPageSize} /></div>}
+        {openTasks.length > 0
+          ? <ul className="planner-task-list inbox-task-list">{openTasks.slice(openPage.start, openPage.end).map(task => renderTask(task))}</ul>
+          : <p className="inbox-empty">Открытых задач без срока нет</p>}
+        <ListPager label="Страницы открытых задач без срока" page={openPage} />
+        {closedTasks.length > 0 && <details className="inbox-closed" open={closedOpen} onToggle={event => setClosedOpen(event.currentTarget.open)}>
+          <summary>Закрытые задачи ({closedTasks.length})</summary>
+          {closedOpen && <>
+            <ul className="planner-task-list inbox-task-list">{closedTasks.slice(closedPage.start, closedPage.end).map(task => renderTask(task))}</ul>
+            <ListPager label="Страницы закрытых задач без срока" page={closedPage} />
+          </>}
+        </details>}
       </div>
     </section>
   );
@@ -229,7 +261,7 @@ export function Planner({
                   className={`day-column ${day === date ? 'selected-day' : ''} ${dayOff.get(day) ? 'day-off' : ''} ${drop.active ? 'can-drop' : ''} ${drop.hovered ? 'is-drop-target' : ''}`}
                   {...drop.handlers}>
                   <div className="day-agenda-heading">{fullDay.format(calendarDate(day))}</div>
-                  {items.length > 0 && <ul className="planner-task-list">{items.map(renderTask)}</ul>}
+                  {items.length > 0 && <ul className="planner-task-list">{items.map(task => renderTask(task))}</ul>}
                   {!items.length && day === date && <p className="empty-day"><Circle aria-hidden="true" />Задач на день нет</p>}
                   <button type="button" className="add-day-task" onClick={() => onCreate(day)}
                     aria-label={`Добавить задачу: ${fullDay.format(calendarDate(day))}`}><Plus /><span>Добавить</span></button>
@@ -240,19 +272,26 @@ export function Planner({
         </div>
       </section>
       <div className="planner-lower">
-        <section className="week-summary" aria-labelledby="summary-title">
-          <div className="summary-copy">
-            <h2 id="summary-title">Итог недели</h2>
-            <p>Выполнено <strong>{done} из {weekTasks.length}</strong></p>
-          </div>
-          <div className="week-progress" aria-hidden="true">
-            {days.map((day, index) => {
-              const items = groups.get(day) ?? [];
-              const closed = items.filter(task => task.task_status === 2).length;
-              return <div key={day} className="progress-cell"><div><i style={{ transform: `scaleX(${items.length ? closed / items.length : 0})` }} /></div><span>{weekdays[index]}</span></div>;
-            })}
-          </div>
-        </section>
+        <div className="planner-side">
+          <section className="week-summary" aria-labelledby="summary-title">
+            <div className="summary-copy">
+              <h2 id="summary-title">Итог недели</h2>
+              <p>По срокам недели выполнено <strong>{done} из {weekTasks.length}</strong></p>
+            </div>
+            <div className="week-progress" aria-hidden="true">
+              {days.map((day, index) => {
+                const items = weekTasks.filter(task => task.due_date === day);
+                const closed = items.filter(task => task.task_status === 2).length;
+                return <div key={day} className="progress-cell"><div><i style={{ transform: `scaleX(${items.length ? closed / items.length : 0})` }} /></div><span>{weekdays[index]}</span></div>;
+              })}
+            </div>
+          </section>
+          <section className="pinned-panel" aria-labelledby="pinned-title">
+            <h2 id="pinned-title">Закреплённые</h2>
+            {pinned.length ? <ul className="planner-task-list">{pinned.map(task => renderTask(task, true))}</ul>
+              : <p className="inbox-empty">Закрепите задачу кнопкой с булавкой</p>}
+          </section>
+        </div>
         {inboxPanel}
       </div>
     </>

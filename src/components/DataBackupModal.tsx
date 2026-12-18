@@ -71,7 +71,7 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
       const res: ImportSummary = await importMyData(parsed);
       onNotify(
         'info',
-        `Успешно импортировано: ${res.tasks_imported} задач, ${res.tags_imported} тегов, ${res.priorities_imported} приоритетов`
+        `Успешно импортировано: ${res.tasks_imported} задач, ${res.templates_imported ?? 0} шаблонов, ${res.tags_imported} тегов, ${res.priorities_imported} приоритетов`
       );
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';

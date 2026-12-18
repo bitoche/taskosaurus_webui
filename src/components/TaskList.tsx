@@ -13,6 +13,7 @@ import { CheckCircle2, AlertCircle, Gauge, Search, Edit, Trash2, X } from 'lucid
 import { getCompletionDiff, parseAsLocalDate } from '../utils/taskDate';
 import { ColorLabel, priorityLabel, tagLabel } from './Classification';
 import RedmineLink from './RedmineLink';
+import { ListPager, PageSize, PageSizeSelect, useListPage } from './ListPagination';
 import './TaskList.css';
 
 interface Props {
@@ -22,6 +23,12 @@ interface Props {
   onToggleStatus: (taskId: number, newStatus: number) => void;
   onEditTask: (task: Task) => void;
   onDeleteTask: (task: Task) => void;
+  onMoveSelected: (tasks: Task[], due: string) => Promise<number[]>;
+  search: string;
+  onSearch: (value: string) => void;
+  filterKey: string;
+  pageSize: PageSize;
+  onPageSize: (size: PageSize) => void;
   pending: ReadonlySet<number>;
   priorities: TaskPriority[];
   today: string;
@@ -66,6 +73,12 @@ const TaskList: React.FC<Props> = ({
   onTaskClick,
   onToggleStatus,
   onEditTask,
+  onMoveSelected,
+  search: globalFilter,
+  onSearch: setGlobalFilter,
+  filterKey,
+  pageSize,
+  onPageSize,
   onDeleteTask,
   pending,
   priorities,
@@ -96,7 +109,9 @@ const TaskList: React.FC<Props> = ({
     return () => ro.disconnect();
   }, []);
 
-  const [globalFilter, setGlobalFilter] = useState('');
+  const [selection, setSelection] = useState<ReadonlySet<number>>(new Set());
+  const [bulkDate, setBulkDate] = useState(today);
+  const [moving, setMoving] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'task_status', desc: false },
     { id: 'due_date', desc: false },
@@ -507,7 +522,6 @@ const TaskList: React.FC<Props> = ({
       globalFilter,
     },
     onSortingChange: setSorting,
-    onGlobalFilterChange: setGlobalFilter,
     enableMultiSort: true,
     enableSorting: true,
     getCoreRowModel: getCoreRowModel(),
@@ -516,8 +530,23 @@ const TaskList: React.FC<Props> = ({
     globalFilterFn,
   });
 
-  const rowCount = table.getRowModel().rows.length;
+  const rows = table.getRowModel().rows;
+  const rowCount = rows.length;
   const totalCount = tasks.length;
+  const selectedTasks = rows.map(row => row.original).filter(task => selection.has(task.task_id));
+  const page = useListPage(rowCount, pageSize, JSON.stringify([filterKey, globalFilter, sorting]));
+
+  async function moveSelection(event: React.FormEvent) {
+    event.preventDefault();
+    if (moving || !bulkDate || !selectedTasks.length) return;
+    setMoving(true);
+    try {
+      const moved = new Set(await onMoveSelected(selectedTasks, bulkDate));
+      setSelection(current => new Set([...current].filter(id => !moved.has(id))));
+    } finally {
+      setMoving(false);
+    }
+  }
 
   return (
     <div className="task-list-container">
@@ -561,7 +590,15 @@ const TaskList: React.FC<Props> = ({
             <option value="closed_dttm">По дате выполнения</option>
           </select>
         </label>
+        <PageSizeSelect label="Задач на странице" value={pageSize} onChange={onPageSize} />
       </div>
+      {selectedTasks.length > 0 && <form className="task-list-bulk" onSubmit={event => void moveSelection(event)}>
+        <span>Выбрано {selectedTasks.length}</span>
+        <label>Новый срок <input type="date" value={bulkDate} required disabled={moving}
+          onChange={event => setBulkDate(event.target.value)} /></label>
+        <button type="submit" className="control-btn" disabled={moving || selectedTasks.some(task => pending.has(task.task_id))}>Перенести</button>
+        <button type="button" className="control-btn" disabled={moving} onClick={() => setSelection(new Set())}>Снять выделение</button>
+      </form>}
 
       <div className="task-list-table-wrapper" ref={tableWrapperRef} tabIndex={0} role="region" aria-label="Таблица задач">
         <table
@@ -632,7 +669,7 @@ const TaskList: React.FC<Props> = ({
                 </td>
               </tr>
             ) : (
-              table.getRowModel().rows.map((row) => (
+              rows.slice(page.start, page.end).map((row) => (
                 <tr
                   key={row.id}
                   className={`task-row ${row.original.isCompleted ? 'completed-row' : ''}`}
@@ -646,10 +683,24 @@ const TaskList: React.FC<Props> = ({
                         data-column={cell.column.id}
                         style={{ width: `${getColWidth(cell.column.id)}px` }}
                       >
-                        {cell.column.id === 'title' ? <button type="button" className="task-row-link"
-                          aria-label={`Показать в календаре: ${row.original.title}`} onClick={() => onTaskClick(row.original)}>
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </button> : flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {cell.column.id === 'title' ? <div className="task-title-actions">
+                          <input type="checkbox" aria-label={`Выбрать: ${row.original.title}`}
+                            checked={selection.has(row.original.task_id)} disabled={moving || pending.has(row.original.task_id)}
+                            onChange={event => {
+                              const checked = event.target.checked;
+                              const id = row.original.task_id;
+                              setSelection(current => {
+                                const next = new Set(current);
+                                if (checked) next.add(id);
+                                else next.delete(id);
+                                return next;
+                              });
+                            }} />
+                          <button type="button" className="task-row-link"
+                            aria-label={`Показать в календаре: ${row.original.title}`} onClick={() => onTaskClick(row.original)}>
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </button>
+                        </div> : flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>
                     );
                   })}
@@ -659,6 +710,7 @@ const TaskList: React.FC<Props> = ({
           </tbody>
         </table>
       </div>
+      <ListPager label="Страницы всех задач" page={page} />
     </div>
   );
 };

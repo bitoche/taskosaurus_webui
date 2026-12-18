@@ -13,6 +13,8 @@ import {
   UserAdmin,
   InviteToken,
   ImportSummary,
+  TaskTemplate,
+  TaskTemplateFields,
 } from './types';
 import { ThemePreferences } from './themes';
 
@@ -110,6 +112,30 @@ function normalizeTask(task: Task): Task {
     description: task.description ?? null,
     link_to_taskmanager: task.link_to_taskmanager ?? null,
   };
+}
+
+export async function fetchRepeatSeries(signal?: AbortSignal): Promise<import('./types').RepeatSeries[]> {
+  return request(`${API_BASE}/tasks/repeat-series`, { signal });
+}
+
+export async function fetchTemplates(signal?: AbortSignal): Promise<TaskTemplate[]> {
+  return request(`${API_BASE}/tasks/templates`, { signal });
+}
+
+export async function saveTemplate(values: TaskTemplateFields, id?: number): Promise<TaskTemplate> {
+  return request(`${API_BASE}/tasks/templates${id === undefined ? '' : `/${id}`}`, {
+    method: id === undefined ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
+  });
+}
+
+export async function deleteTemplate(id: number): Promise<void> {
+  return request(`${API_BASE}/tasks/templates/${id}`, { method: 'DELETE' });
+}
+
+export async function materializeRepeat(seriesId: string, date: string): Promise<Task> {
+  return request(`${API_BASE}/tasks/repeat-series/${encodeURIComponent(seriesId)}/occurrences`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date }),
+  });
 }
 
 export async function fetchAllTasks(signal?: AbortSignal): Promise<Task[]> {

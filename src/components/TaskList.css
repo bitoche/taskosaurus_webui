@@ -65,3 +65,8 @@ button.th-content:hover { background: var(--surface-hover); }
   .task-list-table td[data-column="task_status"] { align-self: end; }
   .task-actions-group button { width: 44px; min-height: 44px; }
 }
+.task-list-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
+.task-list-bulk input { min-height: 36px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--surface); }
+.task-title-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.task-title-actions > input { flex: 0 0 auto; accent-color: var(--accent-color); }
+.task-title-actions > button { flex: 1; min-width: 0; }
