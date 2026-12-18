@@ -60,6 +60,7 @@ export default function TaskModal({
   const commentSending = useRef(false);
   const tagSending = useRef(false);
   const titleRef = useRef<HTMLInputElement>(null);
+  const tagNameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (taskId === undefined) return;
@@ -124,7 +125,6 @@ export default function TaskModal({
   function attach(tag: TaskTag) {
     setError('');
     setLocalTags(items => items.some(item => item.task_tag_id === tag.task_tag_id) ? items : [...items, tag]);
-    setTagsOpen(false);
   }
 
   function detach(tagId: number) {
@@ -237,11 +237,16 @@ export default function TaskModal({
                 {tagsOpen && <div className="editor-tag-selector">
                   {availableTags.length > 0 && <div className="editor-tag-options">
                     {availableTags.map(tag => <button type="button" key={tag.task_tag_id} className="control-btn" disabled={creatingTag}
-                      onClick={() => void attach(tag)}><ColorLabel {...tagLabel(tag)} /></button>)}
+                      onClick={event => {
+                        const next = event.currentTarget.nextElementSibling ?? event.currentTarget.previousElementSibling;
+                        if (next instanceof HTMLButtonElement) next.focus();
+                        else tagNameRef.current?.focus();
+                        attach(tag);
+                      }}><ColorLabel {...tagLabel(tag)} /></button>)}
                   </div>}
                   <div className="new-tag-fields">
                     <label className="sr-only" htmlFor="new-tag-name">Название нового тега</label>
-                    <input id="new-tag-name" placeholder="Название нового тега" value={tagName} maxLength={255}
+                    <input ref={tagNameRef} id="new-tag-name" placeholder="Название нового тега" value={tagName} maxLength={255}
                       onChange={event => setTagName(event.target.value)} onKeyDown={event => {
                         if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void addTag(); }
                       }} />

@@ -29,7 +29,7 @@ renderer.code = ({ text, lang }) => `<div class="code-block-wrapper">
   <pre><code>${escapeHtml(text)}</code></pre></div>`;
 const renderTable = renderer.table;
 renderer.table = function (token) {
-  return `<div class="markdown-table-wrapper">${renderTable.call(this, token)}</div>`;
+  return `<div class="markdown-table-wrapper" style="--md-table-columns: ${token.header.length}">${renderTable.call(this, token)}</div>`;
 };
 const markdown = new Marked({ renderer, gfm: true, async: false });
 
