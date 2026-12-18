@@ -533,7 +533,7 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
 .list-page-size, .list-pager { display: flex; align-items: center; gap: 8px; }
 .list-page-size select { min-height: 36px; border: 1px solid var(--border-input); border-radius: 6px; background: var(--surface); padding: 0 6px; }
 .list-pager { justify-content: flex-end; margin-top: 8px; }
-.inbox-page-size { display: flex; justify-content: flex-end; margin: 8px 0; }
+.inbox-page-size { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .inbox-closed { margin-top: 12px; border-top: 1px solid var(--border-color); padding-top: 12px; }
 .inbox-closed > summary { cursor: pointer; color: var(--text-secondary); }
 @media (min-width: 721px) {
@@ -552,6 +552,7 @@ svg.lucide { flex: 0 0 auto; stroke-width: 1.6; }
 .progress-cell > div { height: 5px; background: var(--surface-hover); border-radius: 3px; margin-bottom: 8px; }
 .progress-cell i { display: block; height: 100%; border-radius: inherit; background: var(--accent-color); transform-origin: left center; transition: transform 360ms var(--ease); }
 .plain-count { color: var(--text-hint); font: 400 12px var(--font-numbers); }
+.inbox-heading + div { margin-top: 12px; }
 .inbox-heading .icon-btn:first-of-type { margin-left: auto; }
 .inbox-toggle svg { transition: transform 160ms var(--ease); }
 .inbox-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
